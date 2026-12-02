@@ -165,9 +165,14 @@ def run_exe(exe: Path, cwd: Path, timeout_s: float) -> tuple[str, int | None]:
 # ---------------------------------------------------------------------------
 # TRIM cases
 # ---------------------------------------------------------------------------
+def crlf(text: str) -> str:
+    """SRIM expects Windows line endings; normalise whatever git gave us."""
+    return text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+
+
 def scaled_trim_in(text: str, scale: float) -> tuple[str, int]:
     """Scale the ion count (and autosave) on line 3 of TRIM.IN."""
-    lines = text.split("\r\n")
+    lines = crlf(text).split("\r\n")
     fields = lines[2].split()
     n = int(fields[4])
     if scale != 1.0:
@@ -264,7 +269,8 @@ def run_sr_job(job: dict, work: Path, results: Path, args, logfile: Path) -> dic
     out = srdir / "SR_OUTPUT.txt"
     if out.exists():
         out.unlink()
-    (srdir / "SR.IN").write_bytes((STOPPING_DIR / f"{jid}.IN").read_bytes())
+    sr_text = crlf((STOPPING_DIR / f"{jid}.IN").read_bytes().decode("ascii"))
+    (srdir / "SR.IN").write_bytes(sr_text.encode("ascii"))
     t0 = time.time()
     status, rc = run_exe(srmod, srdir, 120)
     elapsed = time.time() - t0

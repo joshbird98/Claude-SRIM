@@ -1,0 +1,3 @@
+# SRIM input files must keep their Windows (CRLF) line endings byte-for-byte
+*.IN -text
+TRIMAUTO -text
