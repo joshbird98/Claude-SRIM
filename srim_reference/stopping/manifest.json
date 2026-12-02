@@ -1,0 +1,1602 @@
+[
+  {
+    "id": "H_in_C",
+    "ion": "H",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "H_in_Al",
+    "ion": "H",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "H_in_Si",
+    "ion": "H",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "H_in_Ti",
+    "ion": "H",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "H_in_Fe",
+    "ion": "H",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "H_in_Cu",
+    "ion": "H",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "H_in_Ge",
+    "ion": "H",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "H_in_Ag",
+    "ion": "H",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "H_in_W",
+    "ion": "H",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "H_in_Au",
+    "ion": "H",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "H_in_SiO2",
+    "ion": "H",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "H_in_Al2O3",
+    "ion": "H",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "H_in_SiC",
+    "ion": "H",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "H_in_GaN",
+    "ion": "H",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "He_in_C",
+    "ion": "He",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "He_in_Al",
+    "ion": "He",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "He_in_Si",
+    "ion": "He",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "He_in_Ti",
+    "ion": "He",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "He_in_Fe",
+    "ion": "He",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "He_in_Cu",
+    "ion": "He",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "He_in_Ge",
+    "ion": "He",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "He_in_Ag",
+    "ion": "He",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "He_in_W",
+    "ion": "He",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "He_in_Au",
+    "ion": "He",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "He_in_SiO2",
+    "ion": "He",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "He_in_Al2O3",
+    "ion": "He",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "He_in_SiC",
+    "ion": "He",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "He_in_GaN",
+    "ion": "He",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "B_in_C",
+    "ion": "B",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "B_in_Al",
+    "ion": "B",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "B_in_Si",
+    "ion": "B",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "B_in_Ti",
+    "ion": "B",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "B_in_Fe",
+    "ion": "B",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "B_in_Cu",
+    "ion": "B",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "B_in_Ge",
+    "ion": "B",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "B_in_Ag",
+    "ion": "B",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "B_in_W",
+    "ion": "B",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "B_in_Au",
+    "ion": "B",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "B_in_SiO2",
+    "ion": "B",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "B_in_Al2O3",
+    "ion": "B",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "B_in_SiC",
+    "ion": "B",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "B_in_GaN",
+    "ion": "B",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "C_in_C",
+    "ion": "C",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "C_in_Al",
+    "ion": "C",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "C_in_Si",
+    "ion": "C",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "C_in_Ti",
+    "ion": "C",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "C_in_Fe",
+    "ion": "C",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "C_in_Cu",
+    "ion": "C",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "C_in_Ge",
+    "ion": "C",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "C_in_Ag",
+    "ion": "C",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "C_in_W",
+    "ion": "C",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "C_in_Au",
+    "ion": "C",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "C_in_SiO2",
+    "ion": "C",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "C_in_Al2O3",
+    "ion": "C",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "C_in_SiC",
+    "ion": "C",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "C_in_GaN",
+    "ion": "C",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "N_in_C",
+    "ion": "N",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "N_in_Al",
+    "ion": "N",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "N_in_Si",
+    "ion": "N",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "N_in_Ti",
+    "ion": "N",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "N_in_Fe",
+    "ion": "N",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "N_in_Cu",
+    "ion": "N",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "N_in_Ge",
+    "ion": "N",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "N_in_Ag",
+    "ion": "N",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "N_in_W",
+    "ion": "N",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "N_in_Au",
+    "ion": "N",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "N_in_SiO2",
+    "ion": "N",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "N_in_Al2O3",
+    "ion": "N",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "N_in_SiC",
+    "ion": "N",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "N_in_GaN",
+    "ion": "N",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "O_in_C",
+    "ion": "O",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "O_in_Al",
+    "ion": "O",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "O_in_Si",
+    "ion": "O",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "O_in_Ti",
+    "ion": "O",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "O_in_Fe",
+    "ion": "O",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "O_in_Cu",
+    "ion": "O",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "O_in_Ge",
+    "ion": "O",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "O_in_Ag",
+    "ion": "O",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "O_in_W",
+    "ion": "O",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "O_in_Au",
+    "ion": "O",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "O_in_SiO2",
+    "ion": "O",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "O_in_Al2O3",
+    "ion": "O",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "O_in_SiC",
+    "ion": "O",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "O_in_GaN",
+    "ion": "O",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Si_in_C",
+    "ion": "Si",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Al",
+    "ion": "Si",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Si",
+    "ion": "Si",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Ti",
+    "ion": "Si",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Fe",
+    "ion": "Si",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Cu",
+    "ion": "Si",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Ge",
+    "ion": "Si",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Ag",
+    "ion": "Si",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Si_in_W",
+    "ion": "Si",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Si_in_Au",
+    "ion": "Si",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Si_in_SiO2",
+    "ion": "Si",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Si_in_Al2O3",
+    "ion": "Si",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Si_in_SiC",
+    "ion": "Si",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Si_in_GaN",
+    "ion": "Si",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "P_in_C",
+    "ion": "P",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "P_in_Al",
+    "ion": "P",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "P_in_Si",
+    "ion": "P",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "P_in_Ti",
+    "ion": "P",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "P_in_Fe",
+    "ion": "P",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "P_in_Cu",
+    "ion": "P",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "P_in_Ge",
+    "ion": "P",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "P_in_Ag",
+    "ion": "P",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "P_in_W",
+    "ion": "P",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "P_in_Au",
+    "ion": "P",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "P_in_SiO2",
+    "ion": "P",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "P_in_Al2O3",
+    "ion": "P",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "P_in_SiC",
+    "ion": "P",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "P_in_GaN",
+    "ion": "P",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Cr_in_C",
+    "ion": "Cr",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Al",
+    "ion": "Cr",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Si",
+    "ion": "Cr",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Ti",
+    "ion": "Cr",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Fe",
+    "ion": "Cr",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Cu",
+    "ion": "Cr",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Ge",
+    "ion": "Cr",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Ag",
+    "ion": "Cr",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_W",
+    "ion": "Cr",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_Au",
+    "ion": "Cr",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Cr_in_SiO2",
+    "ion": "Cr",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Cr_in_Al2O3",
+    "ion": "Cr",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Cr_in_SiC",
+    "ion": "Cr",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Cr_in_GaN",
+    "ion": "Cr",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Ga_in_C",
+    "ion": "Ga",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Al",
+    "ion": "Ga",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Si",
+    "ion": "Ga",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Ti",
+    "ion": "Ga",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Fe",
+    "ion": "Ga",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Cu",
+    "ion": "Ga",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Ge",
+    "ion": "Ga",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Ag",
+    "ion": "Ga",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_W",
+    "ion": "Ga",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_Au",
+    "ion": "Ga",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Ga_in_SiO2",
+    "ion": "Ga",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Ga_in_Al2O3",
+    "ion": "Ga",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Ga_in_SiC",
+    "ion": "Ga",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Ga_in_GaN",
+    "ion": "Ga",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "As_in_C",
+    "ion": "As",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "As_in_Al",
+    "ion": "As",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "As_in_Si",
+    "ion": "As",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "As_in_Ti",
+    "ion": "As",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "As_in_Fe",
+    "ion": "As",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "As_in_Cu",
+    "ion": "As",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "As_in_Ge",
+    "ion": "As",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "As_in_Ag",
+    "ion": "As",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "As_in_W",
+    "ion": "As",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "As_in_Au",
+    "ion": "As",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "As_in_SiO2",
+    "ion": "As",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "As_in_Al2O3",
+    "ion": "As",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "As_in_SiC",
+    "ion": "As",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "As_in_GaN",
+    "ion": "As",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Kr_in_C",
+    "ion": "Kr",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Al",
+    "ion": "Kr",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Si",
+    "ion": "Kr",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Ti",
+    "ion": "Kr",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Fe",
+    "ion": "Kr",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Cu",
+    "ion": "Kr",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Ge",
+    "ion": "Kr",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Ag",
+    "ion": "Kr",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_W",
+    "ion": "Kr",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_Au",
+    "ion": "Kr",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Kr_in_SiO2",
+    "ion": "Kr",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Kr_in_Al2O3",
+    "ion": "Kr",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Kr_in_SiC",
+    "ion": "Kr",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Kr_in_GaN",
+    "ion": "Kr",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Sb_in_C",
+    "ion": "Sb",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Al",
+    "ion": "Sb",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Si",
+    "ion": "Sb",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Ti",
+    "ion": "Sb",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Fe",
+    "ion": "Sb",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Cu",
+    "ion": "Sb",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Ge",
+    "ion": "Sb",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Ag",
+    "ion": "Sb",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_W",
+    "ion": "Sb",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_Au",
+    "ion": "Sb",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Sb_in_SiO2",
+    "ion": "Sb",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Sb_in_Al2O3",
+    "ion": "Sb",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Sb_in_SiC",
+    "ion": "Sb",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Sb_in_GaN",
+    "ion": "Sb",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Xe_in_C",
+    "ion": "Xe",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Al",
+    "ion": "Xe",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Si",
+    "ion": "Xe",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Ti",
+    "ion": "Xe",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Fe",
+    "ion": "Xe",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Cu",
+    "ion": "Xe",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Ge",
+    "ion": "Xe",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Ag",
+    "ion": "Xe",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_W",
+    "ion": "Xe",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_Au",
+    "ion": "Xe",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Xe_in_SiO2",
+    "ion": "Xe",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Xe_in_Al2O3",
+    "ion": "Xe",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Xe_in_SiC",
+    "ion": "Xe",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Xe_in_GaN",
+    "ion": "Xe",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Au_in_C",
+    "ion": "Au",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Al",
+    "ion": "Au",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Si",
+    "ion": "Au",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Ti",
+    "ion": "Au",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Fe",
+    "ion": "Au",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Cu",
+    "ion": "Au",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Ge",
+    "ion": "Au",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Ag",
+    "ion": "Au",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Au_in_W",
+    "ion": "Au",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Au_in_Au",
+    "ion": "Au",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Au_in_SiO2",
+    "ion": "Au",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Au_in_Al2O3",
+    "ion": "Au",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Au_in_SiC",
+    "ion": "Au",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Au_in_GaN",
+    "ion": "Au",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  },
+  {
+    "id": "Bi_in_C",
+    "ion": "Bi",
+    "target": "C",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Al",
+    "ion": "Bi",
+    "target": "Al",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Si",
+    "ion": "Bi",
+    "target": "Si",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Ti",
+    "ion": "Bi",
+    "target": "Ti",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Fe",
+    "ion": "Bi",
+    "target": "Fe",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Cu",
+    "ion": "Bi",
+    "target": "Cu",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Ge",
+    "ion": "Bi",
+    "target": "Ge",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Ag",
+    "ion": "Bi",
+    "target": "Ag",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_W",
+    "ion": "Bi",
+    "target": "W",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_Au",
+    "ion": "Bi",
+    "target": "Au",
+    "compound": false
+  },
+  {
+    "id": "Bi_in_SiO2",
+    "ion": "Bi",
+    "target": "SiO2",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "O": 2
+    }
+  },
+  {
+    "id": "Bi_in_Al2O3",
+    "ion": "Bi",
+    "target": "Al2O3",
+    "compound": true,
+    "stoich": {
+      "Al": 2,
+      "O": 3
+    }
+  },
+  {
+    "id": "Bi_in_SiC",
+    "ion": "Bi",
+    "target": "SiC",
+    "compound": true,
+    "stoich": {
+      "Si": 1,
+      "C": 1
+    }
+  },
+  {
+    "id": "Bi_in_GaN",
+    "ion": "Bi",
+    "target": "GaN",
+    "compound": true,
+    "stoich": {
+      "Ga": 1,
+      "N": 1
+    }
+  }
+]

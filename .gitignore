@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+site/
+*.h5
+!tests/data/*.h5
+.numba_cache/

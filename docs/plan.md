@@ -1,0 +1,24 @@
+# Development plan
+
+Each phase ends with something usable.
+
+| Phase | Content | Gate |
+|---|---|---|
+| 0. Setup and references | Repo, SRIM reference batch kit, SR Module stopping spot-checks | Reference data back from SRIM |
+| 1. Engine and CLI | Stopping tables, ZBL magic-formula scattering, free-flight path, multilayer targets, quick K-P damage, all cores, SRIM-format/CSV/JSON output | Ranges match SRIM within statistics; measured speed-up |
+| 2. Full physics | Full cascades, sputtering, every SRIM output file, damage options (SRIM-compatible, NRT, corrected F-C, arc-dpa), per-ion HDF5 data, molecular ions | Damage and sputter-yield agreement report |
+| 3. Batches, reports, agents | Sweep files, XLSX with native charts, HTML/PDF reports, Python API, MCP server | - |
+| 4. GUI | Qt desktop app: live plots, periodic table, layer editor, run comparison, SIMS overlay | - |
+| 5. Release | Per-user Windows installer built on GitHub Actions, help guide/wiki, beta testing | - |
+| 6. Extras | Recipe planner, dynamic (TRIDYN-like) mode, beam realism, co-location analytics | - |
+
+## Physics fidelity
+
+STRATA reproduces SRIM's published physics: the ZBL universal potential with the
+Biersack-Haggmark "magic" scattering formula, SRIM-2013 electronic stopping with Bragg's rule,
+TRIM's free-flight-path scheme, and SRIM's three damage modes with per-element Ed, El and Es.
+Where SRIM's implementation details are not documented, the alternatives are exposed as options
+and chosen by comparison with real SRIM runs.
+
+SRIM is closed source, so agreement is statistical (within Monte Carlo uncertainty), not
+bit-for-bit.

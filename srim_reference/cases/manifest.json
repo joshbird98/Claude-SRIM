@@ -1,0 +1,1047 @@
+[
+  {
+    "id": "R01",
+    "title": "H 10 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "H",
+    "Z1": 1,
+    "M1": 1.008,
+    "energy_keV": 10,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1000,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 5000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "light",
+      "backscatter"
+    ]
+  },
+  {
+    "id": "R02",
+    "title": "H 1 MeV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "H",
+    "Z1": 1,
+    "M1": 1.008,
+    "energy_keV": 1000,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1017,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 250000.0,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "light",
+      "high-energy"
+    ]
+  },
+  {
+    "id": "R03",
+    "title": "He 2 MeV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "He",
+    "Z1": 2,
+    "M1": 4.003,
+    "energy_keV": 2000,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1034,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 120000.0,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "light",
+      "high-energy"
+    ]
+  },
+  {
+    "id": "R04",
+    "title": "B 50 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "B",
+    "Z1": 5,
+    "M1": 11.009,
+    "energy_keV": 50,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1051,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 6000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "dopant"
+    ]
+  },
+  {
+    "id": "R05",
+    "title": "P 100 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "P",
+    "Z1": 15,
+    "M1": 30.974,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1068,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 5000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "dopant"
+    ]
+  },
+  {
+    "id": "R06",
+    "title": "As 100 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "As",
+    "Z1": 33,
+    "M1": 74.922,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1085,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 2500,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "dopant",
+      "heavy"
+    ]
+  },
+  {
+    "id": "R07",
+    "title": "Si-28 30 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "Si",
+    "Z1": 14,
+    "M1": 27.977,
+    "energy_keV": 30,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1102,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 2000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "self-ion"
+    ]
+  },
+  {
+    "id": "R08",
+    "title": "Au 1 MeV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "Au",
+    "Z1": 79,
+    "M1": 196.967,
+    "energy_keV": 1000,
+    "angle_deg": 0.0,
+    "ions": 10000,
+    "seed": 1119,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 6000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "heavy",
+      "high-energy"
+    ]
+  },
+  {
+    "id": "R09",
+    "title": "N 10 keV -> diamond",
+    "group": "range",
+    "mode": 1,
+    "ion": "N",
+    "Z1": 7,
+    "M1": 14.003,
+    "energy_keV": 10,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1136,
+    "layers": [
+      {
+        "name": "Diamond",
+        "width_A": 1000,
+        "density": 3.515,
+        "stoich": {
+          "C": 1
+        }
+      }
+    ],
+    "tags": [
+      "diamond",
+      "NV"
+    ]
+  },
+  {
+    "id": "R10",
+    "title": "N 100 keV -> diamond",
+    "group": "range",
+    "mode": 1,
+    "ion": "N",
+    "Z1": 7,
+    "M1": 14.003,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1153,
+    "layers": [
+      {
+        "name": "Diamond",
+        "width_A": 3000,
+        "density": 3.515,
+        "stoich": {
+          "C": 1
+        }
+      }
+    ],
+    "tags": [
+      "diamond",
+      "NV"
+    ]
+  },
+  {
+    "id": "R11",
+    "title": "Cr 100 keV -> Al2O3",
+    "group": "range",
+    "mode": 1,
+    "ion": "Cr",
+    "Z1": 24,
+    "M1": 51.941,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1170,
+    "layers": [
+      {
+        "name": "Sapphire",
+        "width_A": 2000,
+        "density": 3.98,
+        "stoich": {
+          "Al": 2,
+          "O": 3
+        }
+      }
+    ],
+    "tags": [
+      "compound"
+    ]
+  },
+  {
+    "id": "R12",
+    "title": "He 5 keV -> W",
+    "group": "range",
+    "mode": 1,
+    "ion": "He",
+    "Z1": 2,
+    "M1": 4.003,
+    "energy_keV": 5,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1187,
+    "layers": [
+      {
+        "name": "Tungsten",
+        "width_A": 1000,
+        "density": 19.35,
+        "stoich": {
+          "W": 1
+        }
+      }
+    ],
+    "tags": [
+      "light",
+      "backscatter"
+    ]
+  },
+  {
+    "id": "R13",
+    "title": "Ga 30 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "Ga",
+    "Z1": 31,
+    "M1": 68.926,
+    "energy_keV": 30,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1204,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 1000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "FIB"
+    ]
+  },
+  {
+    "id": "R14",
+    "title": "O 200 keV -> SiC",
+    "group": "range",
+    "mode": 1,
+    "ion": "O",
+    "Z1": 8,
+    "M1": 15.995,
+    "energy_keV": 200,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1221,
+    "layers": [
+      {
+        "name": "SiC",
+        "width_A": 8000,
+        "density": 3.21,
+        "stoich": {
+          "Si": 1,
+          "C": 1
+        }
+      }
+    ],
+    "tags": [
+      "compound"
+    ]
+  },
+  {
+    "id": "R15",
+    "title": "Xe 500 keV -> GaN",
+    "group": "range",
+    "mode": 1,
+    "ion": "Xe",
+    "Z1": 54,
+    "M1": 131.904,
+    "energy_keV": 500,
+    "angle_deg": 0.0,
+    "ions": 10000,
+    "seed": 1238,
+    "layers": [
+      {
+        "name": "GaN",
+        "width_A": 3000,
+        "density": 6.15,
+        "stoich": {
+          "Ga": 1,
+          "N": 1
+        }
+      }
+    ],
+    "tags": [
+      "compound",
+      "heavy"
+    ]
+  },
+  {
+    "id": "R16",
+    "title": "B 50 keV -> Si @ 7 deg",
+    "group": "range",
+    "mode": 1,
+    "ion": "B",
+    "Z1": 5,
+    "M1": 11.009,
+    "energy_keV": 50,
+    "angle_deg": 7.0,
+    "ions": 20000,
+    "seed": 1255,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 6000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "angle"
+    ]
+  },
+  {
+    "id": "R17",
+    "title": "P 100 keV -> Si @ 60 deg",
+    "group": "range",
+    "mode": 1,
+    "ion": "P",
+    "Z1": 15,
+    "M1": 30.974,
+    "energy_keV": 100,
+    "angle_deg": 60.0,
+    "ions": 20000,
+    "seed": 1272,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 5000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "angle"
+    ]
+  },
+  {
+    "id": "R18",
+    "title": "As 150 keV -> SiO2 / Si3N4 / Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "As",
+    "Z1": 33,
+    "M1": 74.922,
+    "energy_keV": 150,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1289,
+    "layers": [
+      {
+        "name": "SiO2",
+        "width_A": 500,
+        "density": 2.32,
+        "stoich": {
+          "Si": 1,
+          "O": 2
+        }
+      },
+      {
+        "name": "Si3N4",
+        "width_A": 500,
+        "density": 3.44,
+        "stoich": {
+          "Si": 3,
+          "N": 4
+        }
+      },
+      {
+        "name": "Silicon",
+        "width_A": 5000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "multilayer",
+      "compound"
+    ]
+  },
+  {
+    "id": "R19",
+    "title": "He 2 MeV through 500 nm Au",
+    "group": "range",
+    "mode": 1,
+    "ion": "He",
+    "Z1": 2,
+    "M1": 4.003,
+    "energy_keV": 2000,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1306,
+    "layers": [
+      {
+        "name": "Gold",
+        "width_A": 5000,
+        "density": 19.311,
+        "stoich": {
+          "Au": 1
+        }
+      }
+    ],
+    "tags": [
+      "transmission"
+    ]
+  },
+  {
+    "id": "R20",
+    "title": "H 5 MeV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "H",
+    "Z1": 1,
+    "M1": 1.008,
+    "energy_keV": 5000,
+    "angle_deg": 0.0,
+    "ions": 10000,
+    "seed": 1323,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 3000000.0,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "light",
+      "high-energy"
+    ]
+  },
+  {
+    "id": "R21",
+    "title": "Sb 200 keV -> Ge",
+    "group": "range",
+    "mode": 1,
+    "ion": "Sb",
+    "Z1": 51,
+    "M1": 120.904,
+    "energy_keV": 200,
+    "angle_deg": 0.0,
+    "ions": 10000,
+    "seed": 1340,
+    "layers": [
+      {
+        "name": "Germanium",
+        "width_A": 2500,
+        "density": 5.35,
+        "stoich": {
+          "Ge": 1
+        }
+      }
+    ],
+    "tags": [
+      "heavy"
+    ]
+  },
+  {
+    "id": "R22",
+    "title": "Kr 400 keV -> W",
+    "group": "range",
+    "mode": 1,
+    "ion": "Kr",
+    "Z1": 36,
+    "M1": 83.912,
+    "energy_keV": 400,
+    "angle_deg": 0.0,
+    "ions": 10000,
+    "seed": 1357,
+    "layers": [
+      {
+        "name": "Tungsten",
+        "width_A": 2500,
+        "density": 19.35,
+        "stoich": {
+          "W": 1
+        }
+      }
+    ],
+    "tags": [
+      "heavy"
+    ]
+  },
+  {
+    "id": "R23",
+    "title": "C 20 keV -> diamond",
+    "group": "range",
+    "mode": 1,
+    "ion": "C",
+    "Z1": 6,
+    "M1": 12.0,
+    "energy_keV": 20,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1374,
+    "layers": [
+      {
+        "name": "Diamond",
+        "width_A": 1000,
+        "density": 3.515,
+        "stoich": {
+          "C": 1
+        }
+      }
+    ],
+    "tags": [
+      "diamond",
+      "self-ion"
+    ]
+  },
+  {
+    "id": "R24",
+    "title": "Si-28 10 keV -> Si",
+    "group": "range",
+    "mode": 1,
+    "ion": "Si",
+    "Z1": 14,
+    "M1": 27.977,
+    "energy_keV": 10,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1391,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 800,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": [
+      "self-ion",
+      "low-energy"
+    ]
+  },
+  {
+    "id": "D01",
+    "title": "Si-28 30 keV -> Si (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "Si",
+    "Z1": 14,
+    "M1": 27.977,
+    "energy_keV": 30,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1408,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 2000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D02",
+    "title": "N 10 keV -> diamond (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "N",
+    "Z1": 7,
+    "M1": 14.003,
+    "energy_keV": 10,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1425,
+    "layers": [
+      {
+        "name": "Diamond",
+        "width_A": 1000,
+        "density": 3.515,
+        "stoich": {
+          "C": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D03",
+    "title": "Cr 100 keV -> Al2O3 (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "Cr",
+    "Z1": 24,
+    "M1": 51.941,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 2000,
+    "seed": 1442,
+    "layers": [
+      {
+        "name": "Sapphire",
+        "width_A": 2000,
+        "density": 3.98,
+        "stoich": {
+          "Al": 2,
+          "O": 3
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D04",
+    "title": "Au 1 MeV -> Si (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "Au",
+    "Z1": 79,
+    "M1": 196.967,
+    "energy_keV": 1000,
+    "angle_deg": 0.0,
+    "ions": 500,
+    "seed": 1459,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 6000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D05",
+    "title": "Ar 100 keV -> Cu (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "Ar",
+    "Z1": 18,
+    "M1": 39.962,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 2000,
+    "seed": 1476,
+    "layers": [
+      {
+        "name": "Copper",
+        "width_A": 2000,
+        "density": 8.92,
+        "stoich": {
+          "Cu": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D06",
+    "title": "He 100 keV -> W (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "He",
+    "Z1": 2,
+    "M1": 4.003,
+    "energy_keV": 100,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1493,
+    "layers": [
+      {
+        "name": "Tungsten",
+        "width_A": 5000,
+        "density": 19.35,
+        "stoich": {
+          "W": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D07",
+    "title": "Xe 500 keV -> GaN (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "Xe",
+    "Z1": 54,
+    "M1": 131.904,
+    "energy_keV": 500,
+    "angle_deg": 0.0,
+    "ions": 500,
+    "seed": 1510,
+    "layers": [
+      {
+        "name": "GaN",
+        "width_A": 3000,
+        "density": 6.15,
+        "stoich": {
+          "Ga": 1,
+          "N": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D08",
+    "title": "B 50 keV -> Si (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "B",
+    "Z1": 5,
+    "M1": 11.009,
+    "energy_keV": 50,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1527,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 6000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "D09",
+    "title": "H 1 MeV -> Si (full cascade)",
+    "group": "damage",
+    "mode": 2,
+    "ion": "H",
+    "Z1": 1,
+    "M1": 1.008,
+    "energy_keV": 1000,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1544,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 250000.0,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S01",
+    "title": "Ar 1 keV -> Si (sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Ar",
+    "Z1": 18,
+    "M1": 39.962,
+    "energy_keV": 1,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1561,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 500,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S02",
+    "title": "Ar 1 keV -> Si @ 60 deg (sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Ar",
+    "Z1": 18,
+    "M1": 39.962,
+    "energy_keV": 1,
+    "angle_deg": 60.0,
+    "ions": 20000,
+    "seed": 1578,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 500,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S03",
+    "title": "Ar 500 eV -> Cu (sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Ar",
+    "Z1": 18,
+    "M1": 39.962,
+    "energy_keV": 0.5,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1595,
+    "layers": [
+      {
+        "name": "Copper",
+        "width_A": 300,
+        "density": 8.92,
+        "stoich": {
+          "Cu": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S04",
+    "title": "Ga 30 keV -> Si (sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Ga",
+    "Z1": 31,
+    "M1": 68.926,
+    "energy_keV": 30,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1612,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 1000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S05",
+    "title": "Si-28 30 keV -> Si (self-sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Si",
+    "Z1": 14,
+    "M1": 27.977,
+    "energy_keV": 30,
+    "angle_deg": 0.0,
+    "ions": 5000,
+    "seed": 1629,
+    "layers": [
+      {
+        "name": "Silicon",
+        "width_A": 2000,
+        "density": 2.3212,
+        "stoich": {
+          "Si": 1
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S06",
+    "title": "Ar 1 keV -> SiO2 (sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Ar",
+    "Z1": 18,
+    "M1": 39.962,
+    "energy_keV": 1,
+    "angle_deg": 0.0,
+    "ions": 20000,
+    "seed": 1646,
+    "layers": [
+      {
+        "name": "SiO2",
+        "width_A": 500,
+        "density": 2.32,
+        "stoich": {
+          "Si": 1,
+          "O": 2
+        }
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": "S07",
+    "title": "Xe 5 keV -> Au (sputtering)",
+    "group": "sputter",
+    "mode": 3,
+    "ion": "Xe",
+    "Z1": 54,
+    "M1": 131.904,
+    "energy_keV": 5,
+    "angle_deg": 0.0,
+    "ions": 10000,
+    "seed": 1663,
+    "layers": [
+      {
+        "name": "Gold",
+        "width_A": 300,
+        "density": 19.311,
+        "stoich": {
+          "Au": 1
+        }
+      }
+    ],
+    "tags": []
+  }
+]
