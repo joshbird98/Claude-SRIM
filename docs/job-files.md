@@ -1,0 +1,93 @@
+# Job files
+
+A job file describes one simulation. It can be TOML (easiest to edit), JSON, or a SRIM
+`TRIM.IN` file. `strata schema` prints the full JSON Schema.
+
+## Example
+
+```toml
+title = "As implant through an oxide/nitride stack"
+
+[ion]
+species = "As"          # symbol, name or isotope: "As", "Si-28", "28Si"
+energy_keV = 150
+angle_deg = 7           # from the surface normal
+
+[simulation]
+mode = "quick"          # quick | full | monolayer | ions-only
+ions = 50000
+seed = 1
+threads = 0             # 0 = all cores
+
+[output]
+formats = ["srim", "csv", "json", "xlsx"]
+fluence_cm2 = 1e15      # optional: adds concentration and dpa profiles
+
+[[target]]
+name = "SiO2"
+thickness = "50 nm"
+density = 2.32
+elements = [{element = "Si", fraction = 1}, {element = "O", fraction = 2}]
+
+[[target]]
+name = "Si3N4"
+thickness = "50 nm"
+density = 3.44
+elements = [{element = "Si", fraction = 3}, {element = "N", fraction = 4}]
+
+[[target]]
+name = "Si"
+thickness = "500 nm"
+elements = [{element = "Si"}]      # density defaults to SRIM's value for pure elements
+```
+
+Layers are listed from the surface downwards.
+
+## Reference
+
+### `[ion]`
+
+| Key | Meaning | Default |
+|---|---|---|
+| `species` | Ion symbol, name or isotope | required |
+| `energy_keV` | Kinetic energy (keV) | required |
+| `angle_deg` | Angle from the surface normal (0-89.9) | 0 |
+| `mass` | Mass (amu) | most abundant isotope (SRIM's convention) |
+
+### `[[target]]` (one block per layer)
+
+| Key | Meaning | Default |
+|---|---|---|
+| `name` | Label | formula |
+| `thickness` | Number in Angstrom, or a string with units (`"200 nm"`, `"2 um"`) | required |
+| `density` | g/cm3 | SRIM default for pure elements; required for compounds |
+| `elements` | List of `{element, fraction, mass, Ed, El, Es}` | required |
+| `compound_correction` | Multiplier on Bragg's-rule electronic stopping | 1 |
+
+Per-element damage energies follow SRIM's meaning: `Ed` displacement energy, `El` lattice
+binding energy, `Es` surface binding energy (eV). Defaults are SRIM's element defaults
+(`Es` = heat of sublimation).
+
+### `[simulation]`
+
+| Key | Meaning | Default |
+|---|---|---|
+| `mode` | `quick`, `full`, `monolayer`, `ions-only` | `quick` |
+| `ions` | Number of ion histories | 10000 |
+| `seed` | Random seed; the same seed gives identical results | 1 |
+| `threads` | CPU threads, 0 = all | 0 |
+| `flight_path` | `srim`, `trim85`, `poisson`, `monolayer` | `srim` |
+| `tmin_eV` | Minimum energy transfer that sets the free flight path | 0.2 |
+| `straggling` | Electronic energy-loss straggling: `none`, `bohr`, `chu`, `yang` | `chu` |
+| `stopping` | `srim13` or `srim96` electronic stopping tables | `srim13` |
+| `ion_final_energy_eV` / `recoil_final_energy_eV` | Energy below which particles stop | 1 |
+| `depth_bins` | Number of depth intervals in the profiles | 100 |
+| `nrt_ed` | Kinchin-Pease threshold: per element, or the compound average | `element` |
+
+### `[output]`
+
+| Key | Meaning | Default |
+|---|---|---|
+| `directory` | Output folder | `<jobname>_results` |
+| `formats` | Any of `srim`, `csv`, `json`, `xlsx`, `hdf5` | srim, csv, json, xlsx |
+| `fluence_cm2` | Fluence for concentration/dpa conversion | none |

@@ -148,7 +148,10 @@ class Simulation(_Base):
 
 class Output(_Base):
     directory: Optional[str] = None
-    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5", "range3d"]] = ["srim", "csv", "json"]
+    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5"]] = ["srim", "csv", "json", "xlsx"]
+    fluence_cm2: Optional[float] = Field(
+        None, gt=0, description="Ion fluence [ions/cm2]; adds concentration and dpa profiles"
+    )
 
 
 class Job(_Base):

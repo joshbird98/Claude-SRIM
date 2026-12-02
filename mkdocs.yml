@@ -1,0 +1,37 @@
+site_name: STRATA help
+site_description: Stopping and TRAnsport of ions Through Amorphous targets
+repo_url: https://github.com/joshbird98/Claude-SRIM
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: indigo
+      toggle: { icon: material/brightness-7, name: Dark mode }
+    - scheme: slate
+      primary: indigo
+      toggle: { icon: material/brightness-4, name: Light mode }
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.superfences
+  - pymdownx.arithmatex: { generic: true }
+extra_javascript:
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Job files: job-files.md
+  - Command line: cli.md
+  - Output files: outputs.md
+  - Physics: physics.md
+  - Validation: validation.md
+  - For scripts and AI agents: agents.md
+  - SRIM reference kit: srim-kit.md
+  - FAQ: faq.md
+  - Development plan: plan.md
