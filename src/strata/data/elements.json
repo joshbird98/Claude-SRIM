@@ -1,0 +1,2711 @@
+[
+ {
+  "Z": 1,
+  "symbol": "H",
+  "name": "Hydrogen",
+  "mai_A": 1,
+  "mai_mass": 1.008,
+  "natural_mass": 1.008,
+  "density": 0.0715,
+  "atomic_density_cm3": 4.271e+22,
+  "fermi_velocity": 1.031,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 1,
+    "mass": 1.0078250319,
+    "abundance": 99.9855
+   },
+   {
+    "A": 2,
+    "mass": 2.01410177784,
+    "abundance": 0.0145
+   }
+  ]
+ },
+ {
+  "Z": 2,
+  "symbol": "He",
+  "name": "Helium",
+  "mai_A": 4,
+  "mai_mass": 4.003,
+  "natural_mass": 4.003,
+  "density": 0.1259,
+  "atomic_density_cm3": 1.894e+22,
+  "fermi_velocity": 0.16,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 3,
+    "mass": 3.01602932197,
+    "abundance": 0.00019999999999999998
+   },
+   {
+    "A": 4,
+    "mass": 4.00260325413,
+    "abundance": 99.99980000000001
+   }
+  ]
+ },
+ {
+  "Z": 3,
+  "symbol": "Li",
+  "name": "Lithium",
+  "mai_A": 7,
+  "mai_mass": 7.016,
+  "natural_mass": 6.941,
+  "density": 0.534,
+  "atomic_density_cm3": 4.633e+22,
+  "fermi_velocity": 0.598,
+  "heat_of_sublimation": 1.67,
+  "isotopes": [
+   {
+    "A": 6,
+    "mass": 6.0151228874,
+    "abundance": 4.8500000000000005
+   },
+   {
+    "A": 7,
+    "mass": 7.016003434,
+    "abundance": 95.15
+   }
+  ]
+ },
+ {
+  "Z": 4,
+  "symbol": "Be",
+  "name": "Beryllium",
+  "mai_A": 9,
+  "mai_mass": 9.012,
+  "natural_mass": 9.012,
+  "density": 1.848,
+  "atomic_density_cm3": 1.235e+23,
+  "fermi_velocity": 1.078,
+  "heat_of_sublimation": 3.38,
+  "isotopes": [
+   {
+    "A": 9,
+    "mass": 9.01218306,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 5,
+  "symbol": "B",
+  "name": "Boron",
+  "mai_A": 11,
+  "mai_mass": 11.009,
+  "natural_mass": 10.811,
+  "density": 2.3502,
+  "atomic_density_cm3": 1.309e+23,
+  "fermi_velocity": 1.049,
+  "heat_of_sublimation": 5.73,
+  "isotopes": [
+   {
+    "A": 10,
+    "mass": 10.012936862,
+    "abundance": 19.650000000000002
+   },
+   {
+    "A": 11,
+    "mass": 11.009305167,
+    "abundance": 80.35000000000001
+   }
+  ]
+ },
+ {
+  "Z": 6,
+  "symbol": "C",
+  "name": "Carbon",
+  "mai_A": 12,
+  "mai_mass": 12.0,
+  "natural_mass": 12.011,
+  "density": 2.253,
+  "atomic_density_cm3": 1.13e+23,
+  "fermi_velocity": 1.0,
+  "heat_of_sublimation": 7.41,
+  "isotopes": [
+   {
+    "A": 12,
+    "mass": 12.0,
+    "abundance": 98.94
+   },
+   {
+    "A": 13,
+    "mass": 13.00335483534,
+    "abundance": 1.0599999999999998
+   }
+  ]
+ },
+ {
+  "Z": 7,
+  "symbol": "N",
+  "name": "Nitrogen",
+  "mai_A": 14,
+  "mai_mass": 14.003,
+  "natural_mass": 14.007,
+  "density": 1.026,
+  "atomic_density_cm3": 4.411e+22,
+  "fermi_velocity": 1.058,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 14,
+    "mass": 14.00307400425,
+    "abundance": 99.6337
+   },
+   {
+    "A": 15,
+    "mass": 15.0001088983,
+    "abundance": 0.3663
+   }
+  ]
+ },
+ {
+  "Z": 8,
+  "symbol": "O",
+  "name": "Oxygen",
+  "mai_A": 16,
+  "mai_mass": 15.995,
+  "natural_mass": 15.999,
+  "density": 1.426,
+  "atomic_density_cm3": 5.368e+22,
+  "fermi_velocity": 0.939,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 16,
+    "mass": 15.9949146193,
+    "abundance": 99.75714963572446
+   },
+   {
+    "A": 17,
+    "mass": 16.999131756,
+    "abundance": 0.03835005752508629
+   },
+   {
+    "A": 18,
+    "mass": 17.9991596121,
+    "abundance": 0.2045003067504601
+   }
+  ]
+ },
+ {
+  "Z": 9,
+  "symbol": "F",
+  "name": "Fluorine",
+  "mai_A": 19,
+  "mai_mass": 18.998,
+  "natural_mass": 18.998,
+  "density": 1.1111,
+  "atomic_density_cm3": 3.522e+22,
+  "fermi_velocity": 0.746,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 19,
+    "mass": 18.9984031621,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 10,
+  "symbol": "Ne",
+  "name": "Neon",
+  "mai_A": 20,
+  "mai_mass": 19.992,
+  "natural_mass": 20.18,
+  "density": 1.204,
+  "atomic_density_cm3": 3.593e+22,
+  "fermi_velocity": 0.342,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 20,
+    "mass": 19.9924401753,
+    "abundance": 90.48
+   },
+   {
+    "A": 21,
+    "mass": 20.99384669,
+    "abundance": 0.27
+   },
+   {
+    "A": 22,
+    "mass": 21.991385114,
+    "abundance": 9.25
+   }
+  ]
+ },
+ {
+  "Z": 11,
+  "symbol": "Na",
+  "name": "Sodium",
+  "mai_A": 23,
+  "mai_mass": 22.99,
+  "natural_mass": 22.99,
+  "density": 0.97,
+  "atomic_density_cm3": 2.541e+22,
+  "fermi_velocity": 0.453,
+  "heat_of_sublimation": 1.12,
+  "isotopes": [
+   {
+    "A": 23,
+    "mass": 22.989769282,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 12,
+  "symbol": "Mg",
+  "name": "Magnesium",
+  "mai_A": 24,
+  "mai_mass": 23.985,
+  "natural_mass": 24.305,
+  "density": 1.7366,
+  "atomic_density_cm3": 4.303e+22,
+  "fermi_velocity": 0.711,
+  "heat_of_sublimation": 1.54,
+  "isotopes": [
+   {
+    "A": 24,
+    "mass": 23.985041689,
+    "abundance": 78.96421035789642
+   },
+   {
+    "A": 25,
+    "mass": 24.98583697,
+    "abundance": 10.01089989100109
+   },
+   {
+    "A": 26,
+    "mass": 25.98259297,
+    "abundance": 11.024889751102489
+   }
+  ]
+ },
+ {
+  "Z": 13,
+  "symbol": "Al",
+  "name": "Aluminum",
+  "mai_A": 27,
+  "mai_mass": 26.982,
+  "natural_mass": 26.982,
+  "density": 2.702,
+  "atomic_density_cm3": 6.031e+22,
+  "fermi_velocity": 0.905,
+  "heat_of_sublimation": 3.36,
+  "isotopes": [
+   {
+    "A": 27,
+    "mass": 26.98153841,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 14,
+  "symbol": "Si",
+  "name": "Silicon",
+  "mai_A": 28,
+  "mai_mass": 27.977,
+  "natural_mass": 28.086,
+  "density": 2.3212,
+  "atomic_density_cm3": 4.977e+22,
+  "fermi_velocity": 0.974,
+  "heat_of_sublimation": 4.7,
+  "isotopes": [
+   {
+    "A": 28,
+    "mass": 27.9769265344,
+    "abundance": 92.2545
+   },
+   {
+    "A": 29,
+    "mass": 28.9764946643,
+    "abundance": 4.672
+   },
+   {
+    "A": 30,
+    "mass": 29.973770137,
+    "abundance": 3.0734999999999997
+   }
+  ]
+ },
+ {
+  "Z": 15,
+  "symbol": "P",
+  "name": "Phosphorus",
+  "mai_A": 31,
+  "mai_mass": 30.974,
+  "natural_mass": 30.974,
+  "density": 1.8219,
+  "atomic_density_cm3": 3.542e+22,
+  "fermi_velocity": 0.972,
+  "heat_of_sublimation": 3.27,
+  "isotopes": [
+   {
+    "A": 31,
+    "mass": 30.9737619977,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 16,
+  "symbol": "S",
+  "name": "Sulfur",
+  "mai_A": 32,
+  "mai_mass": 31.972,
+  "natural_mass": 32.066,
+  "density": 2.0686,
+  "atomic_density_cm3": 3.885e+22,
+  "fermi_velocity": 0.899,
+  "heat_of_sublimation": 2.88,
+  "isotopes": [
+   {
+    "A": 32,
+    "mass": 31.9720711735,
+    "abundance": 94.855881064626
+   },
+   {
+    "A": 33,
+    "mass": 32.9714589086,
+    "abundance": 0.7630473089331539
+   },
+   {
+    "A": 34,
+    "mass": 33.96786701,
+    "abundance": 4.3652706467801
+   },
+   {
+    "A": 36,
+    "mass": 35.96708069,
+    "abundance": 0.015800979660738963
+   }
+  ]
+ },
+ {
+  "Z": 17,
+  "symbol": "Cl",
+  "name": "Chlorine",
+  "mai_A": 35,
+  "mai_mass": 34.969,
+  "natural_mass": 35.453,
+  "density": 1.8956,
+  "atomic_density_cm3": 3.22e+22,
+  "fermi_velocity": 0.708,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 35,
+    "mass": 34.96885269,
+    "abundance": 75.8
+   },
+   {
+    "A": 37,
+    "mass": 36.96590257,
+    "abundance": 24.2
+   }
+  ]
+ },
+ {
+  "Z": 18,
+  "symbol": "Ar",
+  "name": "Argon",
+  "mai_A": 40,
+  "mai_mass": 39.962,
+  "natural_mass": 39.948,
+  "density": 1.6504,
+  "atomic_density_cm3": 2.488e+22,
+  "fermi_velocity": 0.398,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 36,
+    "mass": 35.967545106,
+    "abundance": 0.33360999999999996
+   },
+   {
+    "A": 38,
+    "mass": 37.9627321,
+    "abundance": 0.06289
+   },
+   {
+    "A": 40,
+    "mass": 39.962383122,
+    "abundance": 99.6035
+   }
+  ]
+ },
+ {
+  "Z": 19,
+  "symbol": "K",
+  "name": "Potassium",
+  "mai_A": 39,
+  "mai_mass": 38.964,
+  "natural_mass": 39.098,
+  "density": 0.8632,
+  "atomic_density_cm3": 1.33e+22,
+  "fermi_velocity": 0.366,
+  "heat_of_sublimation": 0.93,
+  "isotopes": [
+   {
+    "A": 39,
+    "mass": 38.963706485,
+    "abundance": 93.2581
+   },
+   {
+    "A": 40,
+    "mass": 39.96399817,
+    "abundance": 0.0117
+   },
+   {
+    "A": 41,
+    "mass": 40.961825256,
+    "abundance": 6.7302
+   }
+  ]
+ },
+ {
+  "Z": 20,
+  "symbol": "Ca",
+  "name": "Calcium",
+  "mai_A": 40,
+  "mai_mass": 39.963,
+  "natural_mass": 40.08,
+  "density": 1.54,
+  "atomic_density_cm3": 2.314e+22,
+  "fermi_velocity": 0.627,
+  "heat_of_sublimation": 1.83,
+  "isotopes": [
+   {
+    "A": 40,
+    "mass": 39.962590851,
+    "abundance": 96.941
+   },
+   {
+    "A": 42,
+    "mass": 41.95861778,
+    "abundance": 0.647
+   },
+   {
+    "A": 43,
+    "mass": 42.95876638,
+    "abundance": 0.135
+   },
+   {
+    "A": 44,
+    "mass": 43.9554815,
+    "abundance": 2.086
+   },
+   {
+    "A": 46,
+    "mass": 45.9536877,
+    "abundance": 0.004
+   },
+   {
+    "A": 48,
+    "mass": 47.952522654,
+    "abundance": 0.187
+   }
+  ]
+ },
+ {
+  "Z": 21,
+  "symbol": "Sc",
+  "name": "Scandium",
+  "mai_A": 45,
+  "mai_mass": 44.956,
+  "natural_mass": 44.956,
+  "density": 2.989,
+  "atomic_density_cm3": 4.004e+22,
+  "fermi_velocity": 0.817,
+  "heat_of_sublimation": 3.49,
+  "isotopes": [
+   {
+    "A": 45,
+    "mass": 44.9559071,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 22,
+  "symbol": "Ti",
+  "name": "Titanium",
+  "mai_A": 48,
+  "mai_mass": 47.95,
+  "natural_mass": 47.9,
+  "density": 4.5189,
+  "atomic_density_cm3": 5.681e+22,
+  "fermi_velocity": 0.994,
+  "heat_of_sublimation": 4.89,
+  "isotopes": [
+   {
+    "A": 46,
+    "mass": 45.95262636,
+    "abundance": 8.25
+   },
+   {
+    "A": 47,
+    "mass": 46.95175749,
+    "abundance": 7.4399999999999995
+   },
+   {
+    "A": 48,
+    "mass": 47.94794068,
+    "abundance": 73.72
+   },
+   {
+    "A": 49,
+    "mass": 48.94786439,
+    "abundance": 5.41
+   },
+   {
+    "A": 50,
+    "mass": 49.94478562,
+    "abundance": 5.18
+   }
+  ]
+ },
+ {
+  "Z": 23,
+  "symbol": "V",
+  "name": "Vanadium",
+  "mai_A": 51,
+  "mai_mass": 50.94,
+  "natural_mass": 50.942,
+  "density": 5.96,
+  "atomic_density_cm3": 7.046e+22,
+  "fermi_velocity": 1.142,
+  "heat_of_sublimation": 5.33,
+  "isotopes": [
+   {
+    "A": 50,
+    "mass": 49.94715668,
+    "abundance": 0.25
+   },
+   {
+    "A": 51,
+    "mass": 50.94395766,
+    "abundance": 99.75
+   }
+  ]
+ },
+ {
+  "Z": 24,
+  "symbol": "Cr",
+  "name": "Chromium",
+  "mai_A": 52,
+  "mai_mass": 51.94,
+  "natural_mass": 51.996,
+  "density": 7.2,
+  "atomic_density_cm3": 8.339e+22,
+  "fermi_velocity": 1.238,
+  "heat_of_sublimation": 4.12,
+  "isotopes": [
+   {
+    "A": 50,
+    "mass": 49.94604221,
+    "abundance": 4.345000000000001
+   },
+   {
+    "A": 52,
+    "mass": 51.94050471,
+    "abundance": 83.789
+   },
+   {
+    "A": 53,
+    "mass": 52.9406463,
+    "abundance": 9.501
+   },
+   {
+    "A": 54,
+    "mass": 53.93887736,
+    "abundance": 2.365
+   }
+  ]
+ },
+ {
+  "Z": 25,
+  "symbol": "Mn",
+  "name": "Manganese",
+  "mai_A": 55,
+  "mai_mass": 54.94,
+  "natural_mass": 54.938,
+  "density": 7.4341,
+  "atomic_density_cm3": 8.149e+22,
+  "fermi_velocity": 1.122,
+  "heat_of_sublimation": 2.98,
+  "isotopes": [
+   {
+    "A": 55,
+    "mass": 54.93804304,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 26,
+  "symbol": "Fe",
+  "name": "Iron",
+  "mai_A": 56,
+  "mai_mass": 55.935,
+  "natural_mass": 55.847,
+  "density": 7.8658,
+  "atomic_density_cm3": 8.482e+22,
+  "fermi_velocity": 0.927,
+  "heat_of_sublimation": 4.34,
+  "isotopes": [
+   {
+    "A": 54,
+    "mass": 53.9396082,
+    "abundance": 5.845000000000001
+   },
+   {
+    "A": 56,
+    "mass": 55.93493554,
+    "abundance": 91.754
+   },
+   {
+    "A": 57,
+    "mass": 56.93539195,
+    "abundance": 2.119
+   },
+   {
+    "A": 58,
+    "mass": 57.9332736,
+    "abundance": 0.28200000000000003
+   }
+  ]
+ },
+ {
+  "Z": 27,
+  "symbol": "Co",
+  "name": "Cobalt",
+  "mai_A": 59,
+  "mai_mass": 58.93,
+  "natural_mass": 58.933,
+  "density": 8.9,
+  "atomic_density_cm3": 9.095e+22,
+  "fermi_velocity": 1.005,
+  "heat_of_sublimation": 4.43,
+  "isotopes": [
+   {
+    "A": 59,
+    "mass": 58.9331935,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 28,
+  "symbol": "Ni",
+  "name": "Nickel",
+  "mai_A": 58,
+  "mai_mass": 57.94,
+  "natural_mass": 58.69,
+  "density": 8.8955,
+  "atomic_density_cm3": 9.128e+22,
+  "fermi_velocity": 1.2,
+  "heat_of_sublimation": 4.46,
+  "isotopes": [
+   {
+    "A": 58,
+    "mass": 57.9353417,
+    "abundance": 68.0769
+   },
+   {
+    "A": 60,
+    "mass": 59.9307851,
+    "abundance": 26.2231
+   },
+   {
+    "A": 61,
+    "mass": 60.9310548,
+    "abundance": 1.1399
+   },
+   {
+    "A": 62,
+    "mass": 61.9283448,
+    "abundance": 3.6345
+   },
+   {
+    "A": 64,
+    "mass": 63.9279662,
+    "abundance": 0.9256
+   }
+  ]
+ },
+ {
+  "Z": 29,
+  "symbol": "Cu",
+  "name": "Copper",
+  "mai_A": 63,
+  "mai_mass": 62.93,
+  "natural_mass": 63.546,
+  "density": 8.92,
+  "atomic_density_cm3": 8.453e+22,
+  "fermi_velocity": 1.066,
+  "heat_of_sublimation": 3.52,
+  "isotopes": [
+   {
+    "A": 63,
+    "mass": 62.9295971,
+    "abundance": 69.15
+   },
+   {
+    "A": 65,
+    "mass": 64.9277895,
+    "abundance": 30.85
+   }
+  ]
+ },
+ {
+  "Z": 30,
+  "symbol": "Zn",
+  "name": "Zinc",
+  "mai_A": 64,
+  "mai_mass": 63.93,
+  "natural_mass": 65.39,
+  "density": 7.14,
+  "atomic_density_cm3": 6.576e+22,
+  "fermi_velocity": 0.974,
+  "heat_of_sublimation": 1.35,
+  "isotopes": [
+   {
+    "A": 64,
+    "mass": 63.9291418,
+    "abundance": 49.17
+   },
+   {
+    "A": 66,
+    "mass": 65.9260336,
+    "abundance": 27.73
+   },
+   {
+    "A": 67,
+    "mass": 66.9271274,
+    "abundance": 4.04
+   },
+   {
+    "A": 68,
+    "mass": 67.9248442,
+    "abundance": 18.45
+   },
+   {
+    "A": 70,
+    "mass": 69.9253192,
+    "abundance": 0.61
+   }
+  ]
+ },
+ {
+  "Z": 31,
+  "symbol": "Ga",
+  "name": "Gallium",
+  "mai_A": 69,
+  "mai_mass": 68.93,
+  "natural_mass": 69.72,
+  "density": 5.904,
+  "atomic_density_cm3": 5.1e+22,
+  "fermi_velocity": 0.849,
+  "heat_of_sublimation": 2.82,
+  "isotopes": [
+   {
+    "A": 69,
+    "mass": 68.9255735,
+    "abundance": 60.108
+   },
+   {
+    "A": 71,
+    "mass": 70.9247026,
+    "abundance": 39.892
+   }
+  ]
+ },
+ {
+  "Z": 32,
+  "symbol": "Ge",
+  "name": "Germanium",
+  "mai_A": 74,
+  "mai_mass": 73.92,
+  "natural_mass": 72.61,
+  "density": 5.35,
+  "atomic_density_cm3": 4.437e+22,
+  "fermi_velocity": 0.95,
+  "heat_of_sublimation": 3.88,
+  "isotopes": [
+   {
+    "A": 70,
+    "mass": 69.9242485,
+    "abundance": 20.52
+   },
+   {
+    "A": 72,
+    "mass": 71.92207582,
+    "abundance": 27.450000000000003
+   },
+   {
+    "A": 73,
+    "mass": 72.92345895,
+    "abundance": 7.76
+   },
+   {
+    "A": 74,
+    "mass": 73.921177761,
+    "abundance": 36.52
+   },
+   {
+    "A": 76,
+    "mass": 75.921402725,
+    "abundance": 7.75
+   }
+  ]
+ },
+ {
+  "Z": 33,
+  "symbol": "As",
+  "name": "Arsenic",
+  "mai_A": 75,
+  "mai_mass": 74.92,
+  "natural_mass": 74.922,
+  "density": 5.727,
+  "atomic_density_cm3": 4.603e+22,
+  "fermi_velocity": 1.09,
+  "heat_of_sublimation": 1.26,
+  "isotopes": [
+   {
+    "A": 75,
+    "mass": 74.9215946,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 34,
+  "symbol": "Se",
+  "name": "Selenium",
+  "mai_A": 80,
+  "mai_mass": 79.92,
+  "natural_mass": 78.96,
+  "density": 4.81,
+  "atomic_density_cm3": 3.668e+22,
+  "fermi_velocity": 1.043,
+  "heat_of_sublimation": 2.14,
+  "isotopes": [
+   {
+    "A": 74,
+    "mass": 73.922475934,
+    "abundance": 0.86
+   },
+   {
+    "A": 76,
+    "mass": 75.919213703,
+    "abundance": 9.229999999999999
+   },
+   {
+    "A": 77,
+    "mass": 76.91991415,
+    "abundance": 7.6
+   },
+   {
+    "A": 78,
+    "mass": 77.91730924,
+    "abundance": 23.69
+   },
+   {
+    "A": 80,
+    "mass": 79.9165218,
+    "abundance": 49.8
+   },
+   {
+    "A": 82,
+    "mass": 81.9166995,
+    "abundance": 8.82
+   }
+  ]
+ },
+ {
+  "Z": 35,
+  "symbol": "Br",
+  "name": "Bromine",
+  "mai_A": 79,
+  "mai_mass": 78.92,
+  "natural_mass": 79.904,
+  "density": 3.199,
+  "atomic_density_cm3": 2.411e+22,
+  "fermi_velocity": 0.497,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 79,
+    "mass": 78.9183376,
+    "abundance": 50.64999999999999
+   },
+   {
+    "A": 81,
+    "mass": 80.9162882,
+    "abundance": 49.35
+   }
+  ]
+ },
+ {
+  "Z": 36,
+  "symbol": "Kr",
+  "name": "Krypton",
+  "mai_A": 84,
+  "mai_mass": 83.912,
+  "natural_mass": 83.8,
+  "density": 2.6021,
+  "atomic_density_cm3": 1.87e+22,
+  "fermi_velocity": 0.378,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 78,
+    "mass": 77.9203663,
+    "abundance": 0.35500000000000004
+   },
+   {
+    "A": 80,
+    "mass": 79.9163779,
+    "abundance": 2.286
+   },
+   {
+    "A": 82,
+    "mass": 81.913481154,
+    "abundance": 11.593
+   },
+   {
+    "A": 83,
+    "mass": 82.914126517,
+    "abundance": 11.5
+   },
+   {
+    "A": 84,
+    "mass": 83.911497727,
+    "abundance": 56.987
+   },
+   {
+    "A": 86,
+    "mass": 85.910610625,
+    "abundance": 17.279
+   }
+  ]
+ },
+ {
+  "Z": 37,
+  "symbol": "Rb",
+  "name": "Rubidium",
+  "mai_A": 85,
+  "mai_mass": 84.91,
+  "natural_mass": 85.47,
+  "density": 1.532,
+  "atomic_density_cm3": 1.079e+22,
+  "fermi_velocity": 0.352,
+  "heat_of_sublimation": 0.86,
+  "isotopes": [
+   {
+    "A": 85,
+    "mass": 84.911789736,
+    "abundance": 72.17
+   },
+   {
+    "A": 87,
+    "mass": 86.909180529,
+    "abundance": 27.83
+   }
+  ]
+ },
+ {
+  "Z": 38,
+  "symbol": "Sr",
+  "name": "Strontium",
+  "mai_A": 88,
+  "mai_mass": 87.91,
+  "natural_mass": 87.62,
+  "density": 2.6,
+  "atomic_density_cm3": 1.787e+22,
+  "fermi_velocity": 0.578,
+  "heat_of_sublimation": 1.7,
+  "isotopes": [
+   {
+    "A": 84,
+    "mass": 83.9134191,
+    "abundance": 0.5599999999999999
+   },
+   {
+    "A": 86,
+    "mass": 85.909260725,
+    "abundance": 9.86
+   },
+   {
+    "A": 87,
+    "mass": 86.908877495,
+    "abundance": 7.000000000000001
+   },
+   {
+    "A": 88,
+    "mass": 87.905612254,
+    "abundance": 82.58
+   }
+  ]
+ },
+ {
+  "Z": 39,
+  "symbol": "Y",
+  "name": "Yttrium",
+  "mai_A": 89,
+  "mai_mass": 88.906,
+  "natural_mass": 88.905,
+  "density": 4.469,
+  "atomic_density_cm3": 3.027e+22,
+  "fermi_velocity": 0.778,
+  "heat_of_sublimation": 4.24,
+  "isotopes": [
+   {
+    "A": 89,
+    "mass": 88.9058382,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 40,
+  "symbol": "Zr",
+  "name": "Zirconium",
+  "mai_A": 90,
+  "mai_mass": 89.9,
+  "natural_mass": 91.22,
+  "density": 6.49,
+  "atomic_density_cm3": 4.285e+22,
+  "fermi_velocity": 1.021,
+  "heat_of_sublimation": 6.33,
+  "isotopes": [
+   {
+    "A": 90,
+    "mass": 89.90469876,
+    "abundance": 51.449999999999996
+   },
+   {
+    "A": 91,
+    "mass": 90.90564021,
+    "abundance": 11.219999999999999
+   },
+   {
+    "A": 92,
+    "mass": 91.90503534,
+    "abundance": 17.150000000000002
+   },
+   {
+    "A": 94,
+    "mass": 93.90631252,
+    "abundance": 17.380000000000003
+   },
+   {
+    "A": 96,
+    "mass": 95.90827762,
+    "abundance": 2.8000000000000003
+   }
+  ]
+ },
+ {
+  "Z": 41,
+  "symbol": "Nb",
+  "name": "Niobium",
+  "mai_A": 93,
+  "mai_mass": 92.91,
+  "natural_mass": 92.906,
+  "density": 8.57,
+  "atomic_density_cm3": 5.555e+22,
+  "fermi_velocity": 1.029,
+  "heat_of_sublimation": 7.59,
+  "isotopes": [
+   {
+    "A": 93,
+    "mass": 92.9063732,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 42,
+  "symbol": "Mo",
+  "name": "Molybdenum",
+  "mai_A": 98,
+  "mai_mass": 97.905,
+  "natural_mass": 95.94,
+  "density": 10.206,
+  "atomic_density_cm3": 6.406e+22,
+  "fermi_velocity": 1.254,
+  "heat_of_sublimation": 6.83,
+  "isotopes": [
+   {
+    "A": 92,
+    "mass": 91.90680715,
+    "abundance": 14.649000000000001
+   },
+   {
+    "A": 94,
+    "mass": 93.90508359,
+    "abundance": 9.187
+   },
+   {
+    "A": 95,
+    "mass": 94.90583744,
+    "abundance": 15.873000000000001
+   },
+   {
+    "A": 96,
+    "mass": 95.90467477,
+    "abundance": 16.673
+   },
+   {
+    "A": 97,
+    "mass": 96.9060169,
+    "abundance": 9.582
+   },
+   {
+    "A": 98,
+    "mass": 97.90540361,
+    "abundance": 24.291999999999998
+   },
+   {
+    "A": 100,
+    "mass": 99.907468,
+    "abundance": 9.744
+   }
+  ]
+ },
+ {
+  "Z": 43,
+  "symbol": "Tc",
+  "name": "Technetium",
+  "mai_A": 97,
+  "mai_mass": 97.0,
+  "natural_mass": 97.0,
+  "density": 11.5,
+  "atomic_density_cm3": 7.14e+22,
+  "fermi_velocity": 1.0,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 44,
+  "symbol": "Ru",
+  "name": "Ruthenium",
+  "mai_A": 102,
+  "mai_mass": 101.9,
+  "natural_mass": 101.07,
+  "density": 12.3,
+  "atomic_density_cm3": 7.329e+22,
+  "fermi_velocity": 1.124,
+  "heat_of_sublimation": 6.69,
+  "isotopes": [
+   {
+    "A": 96,
+    "mass": 95.90758891,
+    "abundance": 5.54
+   },
+   {
+    "A": 98,
+    "mass": 97.905287,
+    "abundance": 1.87
+   },
+   {
+    "A": 99,
+    "mass": 98.9059303,
+    "abundance": 12.76
+   },
+   {
+    "A": 100,
+    "mass": 99.9042105,
+    "abundance": 12.6
+   },
+   {
+    "A": 101,
+    "mass": 100.9055731,
+    "abundance": 17.06
+   },
+   {
+    "A": 102,
+    "mass": 101.9043403,
+    "abundance": 31.55
+   },
+   {
+    "A": 104,
+    "mass": 103.9054253,
+    "abundance": 18.62
+   }
+  ]
+ },
+ {
+  "Z": 45,
+  "symbol": "Rh",
+  "name": "Rhodium",
+  "mai_A": 103,
+  "mai_mass": 102.9,
+  "natural_mass": 102.91,
+  "density": 12.399,
+  "atomic_density_cm3": 7.256e+22,
+  "fermi_velocity": 1.088,
+  "heat_of_sublimation": 5.78,
+  "isotopes": [
+   {
+    "A": 103,
+    "mass": 102.9054941,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 46,
+  "symbol": "Pd",
+  "name": "Palladium",
+  "mai_A": 106,
+  "mai_mass": 105.9,
+  "natural_mass": 106.4,
+  "density": 12.02,
+  "atomic_density_cm3": 6.803e+22,
+  "fermi_velocity": 1.271,
+  "heat_of_sublimation": 3.91,
+  "isotopes": [
+   {
+    "A": 102,
+    "mass": 101.9056323,
+    "abundance": 1.02
+   },
+   {
+    "A": 104,
+    "mass": 103.9040304,
+    "abundance": 11.14
+   },
+   {
+    "A": 105,
+    "mass": 104.9050795,
+    "abundance": 22.33
+   },
+   {
+    "A": 106,
+    "mass": 105.9034803,
+    "abundance": 27.33
+   },
+   {
+    "A": 108,
+    "mass": 107.9038918,
+    "abundance": 26.46
+   },
+   {
+    "A": 110,
+    "mass": 109.9051729,
+    "abundance": 11.72
+   }
+  ]
+ },
+ {
+  "Z": 47,
+  "symbol": "Ag",
+  "name": "Silver",
+  "mai_A": 107,
+  "mai_mass": 106.9,
+  "natural_mass": 107.87,
+  "density": 10.473,
+  "atomic_density_cm3": 5.847e+22,
+  "fermi_velocity": 1.254,
+  "heat_of_sublimation": 2.97,
+  "isotopes": [
+   {
+    "A": 107,
+    "mass": 106.9050915,
+    "abundance": 51.839
+   },
+   {
+    "A": 109,
+    "mass": 108.9047558,
+    "abundance": 48.161
+   }
+  ]
+ },
+ {
+  "Z": 48,
+  "symbol": "Cd",
+  "name": "Cadmium",
+  "mai_A": 114,
+  "mai_mass": 113.9,
+  "natural_mass": 112.4,
+  "density": 8.642,
+  "atomic_density_cm3": 4.63e+22,
+  "fermi_velocity": 0.901,
+  "heat_of_sublimation": 1.16,
+  "isotopes": [
+   {
+    "A": 106,
+    "mass": 105.9064598,
+    "abundance": 1.2449999999999999
+   },
+   {
+    "A": 108,
+    "mass": 107.9041836,
+    "abundance": 0.8880000000000001
+   },
+   {
+    "A": 110,
+    "mass": 109.9030075,
+    "abundance": 12.47
+   },
+   {
+    "A": 111,
+    "mass": 110.9041838,
+    "abundance": 12.795000000000002
+   },
+   {
+    "A": 112,
+    "mass": 111.9027639,
+    "abundance": 24.108999999999998
+   },
+   {
+    "A": 113,
+    "mass": 112.90440811,
+    "abundance": 12.227
+   },
+   {
+    "A": 114,
+    "mass": 113.903365,
+    "abundance": 28.754
+   },
+   {
+    "A": 116,
+    "mass": 115.90476323,
+    "abundance": 7.5120000000000005
+   }
+  ]
+ },
+ {
+  "Z": 49,
+  "symbol": "In",
+  "name": "Indium",
+  "mai_A": 115,
+  "mai_mass": 114.9,
+  "natural_mass": 114.82,
+  "density": 7.3,
+  "atomic_density_cm3": 3.829e+22,
+  "fermi_velocity": 0.741,
+  "heat_of_sublimation": 2.49,
+  "isotopes": [
+   {
+    "A": 113,
+    "mass": 112.90406045,
+    "abundance": 4.281
+   },
+   {
+    "A": 115,
+    "mass": 114.903878773,
+    "abundance": 95.719
+   }
+  ]
+ },
+ {
+  "Z": 50,
+  "symbol": "Sn",
+  "name": "Tin",
+  "mai_A": 120,
+  "mai_mass": 119.9,
+  "natural_mass": 118.71,
+  "density": 7.2816,
+  "atomic_density_cm3": 3.694e+22,
+  "fermi_velocity": 0.861,
+  "heat_of_sublimation": 3.12,
+  "isotopes": [
+   {
+    "A": 112,
+    "mass": 111.9048249,
+    "abundance": 0.97
+   },
+   {
+    "A": 114,
+    "mass": 113.90278013,
+    "abundance": 0.66
+   },
+   {
+    "A": 115,
+    "mass": 114.903344696,
+    "abundance": 0.33999999999999997
+   },
+   {
+    "A": 116,
+    "mass": 115.90174283,
+    "abundance": 14.540000000000001
+   },
+   {
+    "A": 117,
+    "mass": 116.902954,
+    "abundance": 7.68
+   },
+   {
+    "A": 118,
+    "mass": 117.9016066,
+    "abundance": 24.22
+   },
+   {
+    "A": 119,
+    "mass": 118.9033113,
+    "abundance": 8.59
+   },
+   {
+    "A": 120,
+    "mass": 119.9022026,
+    "abundance": 32.58
+   },
+   {
+    "A": 122,
+    "mass": 121.9034455,
+    "abundance": 4.63
+   },
+   {
+    "A": 124,
+    "mass": 123.9052796,
+    "abundance": 5.79
+   }
+  ]
+ },
+ {
+  "Z": 51,
+  "symbol": "Sb",
+  "name": "Antimony",
+  "mai_A": 121,
+  "mai_mass": 120.9,
+  "natural_mass": 121.75,
+  "density": 6.684,
+  "atomic_density_cm3": 3.306e+22,
+  "fermi_velocity": 0.932,
+  "heat_of_sublimation": 2.72,
+  "isotopes": [
+   {
+    "A": 121,
+    "mass": 120.9038114,
+    "abundance": 57.21000000000001
+   },
+   {
+    "A": 123,
+    "mass": 122.9042153,
+    "abundance": 42.79
+   }
+  ]
+ },
+ {
+  "Z": 52,
+  "symbol": "Te",
+  "name": "Tellurium",
+  "mai_A": 130,
+  "mai_mass": 129.906,
+  "natural_mass": 127.6,
+  "density": 6.25,
+  "atomic_density_cm3": 2.95e+22,
+  "fermi_velocity": 1.005,
+  "heat_of_sublimation": 2.02,
+  "isotopes": [
+   {
+    "A": 120,
+    "mass": 119.9040658,
+    "abundance": 0.09
+   },
+   {
+    "A": 122,
+    "mass": 121.9030447,
+    "abundance": 2.55
+   },
+   {
+    "A": 123,
+    "mass": 122.904271,
+    "abundance": 0.89
+   },
+   {
+    "A": 124,
+    "mass": 123.9028183,
+    "abundance": 4.74
+   },
+   {
+    "A": 125,
+    "mass": 124.9044312,
+    "abundance": 7.07
+   },
+   {
+    "A": 126,
+    "mass": 125.9033121,
+    "abundance": 18.84
+   },
+   {
+    "A": 128,
+    "mass": 127.9044612,
+    "abundance": 31.740000000000002
+   },
+   {
+    "A": 130,
+    "mass": 129.906222745,
+    "abundance": 34.08
+   }
+  ]
+ },
+ {
+  "Z": 53,
+  "symbol": "I",
+  "name": "Iodine",
+  "mai_A": 127,
+  "mai_mass": 126.9,
+  "natural_mass": 126.9,
+  "density": 4.9373,
+  "atomic_density_cm3": 2.343e+22,
+  "fermi_velocity": 0.554,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 127,
+    "mass": 126.904473,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 54,
+  "symbol": "Xe",
+  "name": "Xenon",
+  "mai_A": 132,
+  "mai_mass": 131.904,
+  "natural_mass": 131.3,
+  "density": 3.0589,
+  "atomic_density_cm3": 1.403e+22,
+  "fermi_velocity": 0.433,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 124,
+    "mass": 123.9058852,
+    "abundance": 0.095
+   },
+   {
+    "A": 126,
+    "mass": 125.904297422,
+    "abundance": 0.089
+   },
+   {
+    "A": 128,
+    "mass": 127.903530753,
+    "abundance": 1.91
+   },
+   {
+    "A": 129,
+    "mass": 128.904780857,
+    "abundance": 26.401000000000003
+   },
+   {
+    "A": 130,
+    "mass": 129.903509347,
+    "abundance": 4.071000000000001
+   },
+   {
+    "A": 131,
+    "mass": 130.905084128,
+    "abundance": 21.232
+   },
+   {
+    "A": 132,
+    "mass": 131.904155083,
+    "abundance": 26.909
+   },
+   {
+    "A": 134,
+    "mass": 133.90539303,
+    "abundance": 10.436
+   },
+   {
+    "A": 136,
+    "mass": 135.907214474,
+    "abundance": 8.857
+   }
+  ]
+ },
+ {
+  "Z": 55,
+  "symbol": "Cs",
+  "name": "Cesium",
+  "mai_A": 133,
+  "mai_mass": 132.905,
+  "natural_mass": 132.91,
+  "density": 1.8785,
+  "atomic_density_cm3": 8.511e+21,
+  "fermi_velocity": 0.326,
+  "heat_of_sublimation": 0.81,
+  "isotopes": [
+   {
+    "A": 133,
+    "mass": 132.905451959,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 56,
+  "symbol": "Ba",
+  "name": "Barium",
+  "mai_A": 138,
+  "mai_mass": 137.905,
+  "natural_mass": 137.327,
+  "density": 3.51,
+  "atomic_density_cm3": 1.539e+22,
+  "fermi_velocity": 0.513,
+  "heat_of_sublimation": 1.84,
+  "isotopes": [
+   {
+    "A": 130,
+    "mass": 129.906326,
+    "abundance": 0.11
+   },
+   {
+    "A": 132,
+    "mass": 131.9050612,
+    "abundance": 0.1
+   },
+   {
+    "A": 134,
+    "mass": 133.90450825,
+    "abundance": 2.42
+   },
+   {
+    "A": 135,
+    "mass": 134.90568845,
+    "abundance": 6.59
+   },
+   {
+    "A": 136,
+    "mass": 135.9045758,
+    "abundance": 7.85
+   },
+   {
+    "A": 137,
+    "mass": 136.90582721,
+    "abundance": 11.23
+   },
+   {
+    "A": 138,
+    "mass": 137.90524706,
+    "abundance": 71.7
+   }
+  ]
+ },
+ {
+  "Z": 57,
+  "symbol": "La",
+  "name": "Lanthanum",
+  "mai_A": 139,
+  "mai_mass": 139.0,
+  "natural_mass": 138.91,
+  "density": 6.1738,
+  "atomic_density_cm3": 2.676e+22,
+  "fermi_velocity": 0.695,
+  "heat_of_sublimation": 4.42,
+  "isotopes": [
+   {
+    "A": 138,
+    "mass": 137.907124,
+    "abundance": 0.08881
+   },
+   {
+    "A": 139,
+    "mass": 138.9063629,
+    "abundance": 99.91119
+   }
+  ]
+ },
+ {
+  "Z": 58,
+  "symbol": "Ce",
+  "name": "Cerium",
+  "mai_A": 140,
+  "mai_mass": 140.0,
+  "natural_mass": 140.12,
+  "density": 6.6724,
+  "atomic_density_cm3": 2.868e+22,
+  "fermi_velocity": 0.726,
+  "heat_of_sublimation": 4.23,
+  "isotopes": [
+   {
+    "A": 136,
+    "mass": 135.9071293,
+    "abundance": 0.185
+   },
+   {
+    "A": 138,
+    "mass": 137.9059942,
+    "abundance": 0.251
+   },
+   {
+    "A": 140,
+    "mass": 139.9054484,
+    "abundance": 88.44999999999999
+   },
+   {
+    "A": 142,
+    "mass": 141.9092502,
+    "abundance": 11.114
+   }
+  ]
+ },
+ {
+  "Z": 59,
+  "symbol": "Pr",
+  "name": "Praseodymium",
+  "mai_A": 141,
+  "mai_mass": 141.0,
+  "natural_mass": 140.91,
+  "density": 6.773,
+  "atomic_density_cm3": 2.895e+22,
+  "fermi_velocity": 0.712,
+  "heat_of_sublimation": 3.71,
+  "isotopes": [
+   {
+    "A": 141,
+    "mass": 140.9076596,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 60,
+  "symbol": "Nd",
+  "name": "Neodymium",
+  "mai_A": 142,
+  "mai_mass": 142.0,
+  "natural_mass": 144.24,
+  "density": 7.008,
+  "atomic_density_cm3": 2.926e+22,
+  "fermi_velocity": 0.674,
+  "heat_of_sublimation": 3.28,
+  "isotopes": [
+   {
+    "A": 142,
+    "mass": 141.9077288,
+    "abundance": 27.151999999999997
+   },
+   {
+    "A": 143,
+    "mass": 142.9098198,
+    "abundance": 12.174
+   },
+   {
+    "A": 144,
+    "mass": 143.9100928,
+    "abundance": 23.798
+   },
+   {
+    "A": 145,
+    "mass": 144.9125792,
+    "abundance": 8.293000000000001
+   },
+   {
+    "A": 146,
+    "mass": 145.9131225,
+    "abundance": 17.189
+   },
+   {
+    "A": 148,
+    "mass": 147.916899,
+    "abundance": 5.756
+   },
+   {
+    "A": 150,
+    "mass": 149.9209013,
+    "abundance": 5.638
+   }
+  ]
+ },
+ {
+  "Z": 61,
+  "symbol": "Pm",
+  "name": "Promethium",
+  "mai_A": 148,
+  "mai_mass": 148.0,
+  "natural_mass": 148.0,
+  "density": 6.475,
+  "atomic_density_cm3": 2.635e+22,
+  "fermi_velocity": 0.714,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 62,
+  "symbol": "Sm",
+  "name": "Samarium",
+  "mai_A": 152,
+  "mai_mass": 152.0,
+  "natural_mass": 150.36,
+  "density": 7.52,
+  "atomic_density_cm3": 3.012e+22,
+  "fermi_velocity": 0.715,
+  "heat_of_sublimation": 2.16,
+  "isotopes": [
+   {
+    "A": 144,
+    "mass": 143.9120063,
+    "abundance": 3.08
+   },
+   {
+    "A": 147,
+    "mass": 146.9149044,
+    "abundance": 15.0
+   },
+   {
+    "A": 148,
+    "mass": 147.9148292,
+    "abundance": 11.25
+   },
+   {
+    "A": 149,
+    "mass": 148.9171912,
+    "abundance": 13.819999999999999
+   },
+   {
+    "A": 150,
+    "mass": 149.917282,
+    "abundance": 7.37
+   },
+   {
+    "A": 152,
+    "mass": 151.9197386,
+    "abundance": 26.740000000000002
+   },
+   {
+    "A": 154,
+    "mass": 153.9222158,
+    "abundance": 22.74
+   }
+  ]
+ },
+ {
+  "Z": 63,
+  "symbol": "Eu",
+  "name": "Europium",
+  "mai_A": 153,
+  "mai_mass": 153.0,
+  "natural_mass": 151.97,
+  "density": 5.244,
+  "atomic_density_cm3": 2.078e+22,
+  "fermi_velocity": 0.591,
+  "heat_of_sublimation": 1.85,
+  "isotopes": [
+   {
+    "A": 151,
+    "mass": 150.9198566,
+    "abundance": 47.81
+   },
+   {
+    "A": 153,
+    "mass": 152.9212368,
+    "abundance": 52.190000000000005
+   }
+  ]
+ },
+ {
+  "Z": 64,
+  "symbol": "Gd",
+  "name": "Gadolinium",
+  "mai_A": 158,
+  "mai_mass": 157.9,
+  "natural_mass": 157.25,
+  "density": 7.901,
+  "atomic_density_cm3": 3.026e+22,
+  "fermi_velocity": 0.703,
+  "heat_of_sublimation": 3.57,
+  "isotopes": [
+   {
+    "A": 152,
+    "mass": 151.9197984,
+    "abundance": 0.2
+   },
+   {
+    "A": 154,
+    "mass": 153.920873,
+    "abundance": 2.18
+   },
+   {
+    "A": 155,
+    "mass": 154.9226294,
+    "abundance": 14.799999999999999
+   },
+   {
+    "A": 156,
+    "mass": 155.9221301,
+    "abundance": 20.47
+   },
+   {
+    "A": 157,
+    "mass": 156.9239674,
+    "abundance": 15.65
+   },
+   {
+    "A": 158,
+    "mass": 157.9241112,
+    "abundance": 24.84
+   },
+   {
+    "A": 160,
+    "mass": 159.9270612,
+    "abundance": 21.86
+   }
+  ]
+ },
+ {
+  "Z": 65,
+  "symbol": "Tb",
+  "name": "Terbium",
+  "mai_A": 159,
+  "mai_mass": 158.925,
+  "natural_mass": 158.93,
+  "density": 8.23,
+  "atomic_density_cm3": 3.118e+22,
+  "fermi_velocity": 0.68,
+  "heat_of_sublimation": 3.81,
+  "isotopes": [
+   {
+    "A": 159,
+    "mass": 158.9253537,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 66,
+  "symbol": "Dy",
+  "name": "Dysprosium",
+  "mai_A": 164,
+  "mai_mass": 164.0,
+  "natural_mass": 162.5,
+  "density": 8.551,
+  "atomic_density_cm3": 3.169e+22,
+  "fermi_velocity": 0.682,
+  "heat_of_sublimation": 2.89,
+  "isotopes": [
+   {
+    "A": 156,
+    "mass": 155.9242836,
+    "abundance": 0.055999999999999994
+   },
+   {
+    "A": 158,
+    "mass": 157.9244148,
+    "abundance": 0.095
+   },
+   {
+    "A": 160,
+    "mass": 159.9252036,
+    "abundance": 2.329
+   },
+   {
+    "A": 161,
+    "mass": 160.9269394,
+    "abundance": 18.889
+   },
+   {
+    "A": 162,
+    "mass": 161.9268045,
+    "abundance": 25.474999999999998
+   },
+   {
+    "A": 163,
+    "mass": 162.9287372,
+    "abundance": 24.895999999999997
+   },
+   {
+    "A": 164,
+    "mass": 163.9291808,
+    "abundance": 28.26
+   }
+  ]
+ },
+ {
+  "Z": 67,
+  "symbol": "Ho",
+  "name": "Holmium",
+  "mai_A": 165,
+  "mai_mass": 165.0,
+  "natural_mass": 164.93,
+  "density": 8.795,
+  "atomic_density_cm3": 3.211e+22,
+  "fermi_velocity": 0.681,
+  "heat_of_sublimation": 3.05,
+  "isotopes": [
+   {
+    "A": 165,
+    "mass": 164.9303291,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 68,
+  "symbol": "Er",
+  "name": "Erbium",
+  "mai_A": 166,
+  "mai_mass": 166.0,
+  "natural_mass": 167.26,
+  "density": 9.066,
+  "atomic_density_cm3": 3.264e+22,
+  "fermi_velocity": 0.685,
+  "heat_of_sublimation": 3.05,
+  "isotopes": [
+   {
+    "A": 162,
+    "mass": 161.9287873,
+    "abundance": 0.13899999999999998
+   },
+   {
+    "A": 164,
+    "mass": 163.9292077,
+    "abundance": 1.601
+   },
+   {
+    "A": 166,
+    "mass": 165.9303011,
+    "abundance": 33.503
+   },
+   {
+    "A": 167,
+    "mass": 166.9320562,
+    "abundance": 22.869
+   },
+   {
+    "A": 168,
+    "mass": 167.93237828,
+    "abundance": 26.978
+   },
+   {
+    "A": 170,
+    "mass": 169.9354719,
+    "abundance": 14.91
+   }
+  ]
+ },
+ {
+  "Z": 69,
+  "symbol": "Tm",
+  "name": "Thulium",
+  "mai_A": 169,
+  "mai_mass": 169.0,
+  "natural_mass": 168.93,
+  "density": 9.321,
+  "atomic_density_cm3": 3.323e+22,
+  "fermi_velocity": 0.687,
+  "heat_of_sublimation": 2.52,
+  "isotopes": [
+   {
+    "A": 169,
+    "mass": 168.934219,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 70,
+  "symbol": "Yb",
+  "name": "Ytterbium",
+  "mai_A": 174,
+  "mai_mass": 174.0,
+  "natural_mass": 173.04,
+  "density": 6.96,
+  "atomic_density_cm3": 2.422e+22,
+  "fermi_velocity": 0.619,
+  "heat_of_sublimation": 1.74,
+  "isotopes": [
+   {
+    "A": 168,
+    "mass": 167.9338913,
+    "abundance": 0.126
+   },
+   {
+    "A": 170,
+    "mass": 169.934767243,
+    "abundance": 3.023
+   },
+   {
+    "A": 171,
+    "mass": 170.936331515,
+    "abundance": 14.216000000000001
+   },
+   {
+    "A": 172,
+    "mass": 171.936386654,
+    "abundance": 21.754
+   },
+   {
+    "A": 173,
+    "mass": 172.938216212,
+    "abundance": 16.098000000000003
+   },
+   {
+    "A": 174,
+    "mass": 173.938867546,
+    "abundance": 31.896
+   },
+   {
+    "A": 176,
+    "mass": 175.942574706,
+    "abundance": 12.887
+   }
+  ]
+ },
+ {
+  "Z": 71,
+  "symbol": "Lu",
+  "name": "Lutetium",
+  "mai_A": 175,
+  "mai_mass": 175.0,
+  "natural_mass": 174.97,
+  "density": 9.841,
+  "atomic_density_cm3": 3.387e+22,
+  "fermi_velocity": 0.718,
+  "heat_of_sublimation": 4.29,
+  "isotopes": [
+   {
+    "A": 175,
+    "mass": 174.9407772,
+    "abundance": 97.40100000000001
+   },
+   {
+    "A": 176,
+    "mass": 175.9426917,
+    "abundance": 2.5989999999999998
+   }
+  ]
+ },
+ {
+  "Z": 72,
+  "symbol": "Hf",
+  "name": "Hafnium",
+  "mai_A": 180,
+  "mai_mass": 180.0,
+  "natural_mass": 178.49,
+  "density": 13.31,
+  "atomic_density_cm3": 4.491e+22,
+  "fermi_velocity": 0.83,
+  "heat_of_sublimation": 6.31,
+  "isotopes": [
+   {
+    "A": 174,
+    "mass": 173.9400484,
+    "abundance": 0.16098229194788574
+   },
+   {
+    "A": 176,
+    "mass": 175.9414098,
+    "abundance": 5.239423663397027
+   },
+   {
+    "A": 177,
+    "mass": 176.9432302,
+    "abundance": 18.57795642479327
+   },
+   {
+    "A": 178,
+    "mass": 177.9437083,
+    "abundance": 27.27699953005169
+   },
+   {
+    "A": 179,
+    "mass": 178.9458257,
+    "abundance": 13.628500864904861
+   },
+   {
+    "A": 180,
+    "mass": 179.9465595,
+    "abundance": 35.116137224905266
+   }
+  ]
+ },
+ {
+  "Z": 73,
+  "symbol": "Ta",
+  "name": "Tantalum",
+  "mai_A": 181,
+  "mai_mass": 181.0,
+  "natural_mass": 180.95,
+  "density": 16.601,
+  "atomic_density_cm3": 5.525e+22,
+  "fermi_velocity": 1.122,
+  "heat_of_sublimation": 8.1,
+  "isotopes": [
+   {
+    "A": 180,
+    "mass": 179.9474676,
+    "abundance": 0.01176
+   },
+   {
+    "A": 181,
+    "mass": 180.9479985,
+    "abundance": 99.98823999999999
+   }
+  ]
+ },
+ {
+  "Z": 74,
+  "symbol": "W",
+  "name": "Tungsten",
+  "mai_A": 184,
+  "mai_mass": 184.0,
+  "natural_mass": 183.85,
+  "density": 19.35,
+  "atomic_density_cm3": 6.338e+22,
+  "fermi_velocity": 1.238,
+  "heat_of_sublimation": 8.68,
+  "isotopes": [
+   {
+    "A": 180,
+    "mass": 179.9467133,
+    "abundance": 0.12
+   },
+   {
+    "A": 182,
+    "mass": 181.9482056,
+    "abundance": 26.5
+   },
+   {
+    "A": 183,
+    "mass": 182.9502244,
+    "abundance": 14.31
+   },
+   {
+    "A": 184,
+    "mass": 183.9509332,
+    "abundance": 30.64
+   },
+   {
+    "A": 186,
+    "mass": 185.9543651,
+    "abundance": 28.43
+   }
+  ]
+ },
+ {
+  "Z": 75,
+  "symbol": "Re",
+  "name": "Rhenium",
+  "mai_A": 187,
+  "mai_mass": 187.0,
+  "natural_mass": 186.2,
+  "density": 20.53,
+  "atomic_density_cm3": 6.64e+22,
+  "fermi_velocity": 1.045,
+  "heat_of_sublimation": 8.09,
+  "isotopes": [
+   {
+    "A": 185,
+    "mass": 184.9529583,
+    "abundance": 37.4
+   },
+   {
+    "A": 187,
+    "mass": 186.9557522,
+    "abundance": 62.6
+   }
+  ]
+ },
+ {
+  "Z": 76,
+  "symbol": "Os",
+  "name": "Osmium",
+  "mai_A": 192,
+  "mai_mass": 192.0,
+  "natural_mass": 190.2,
+  "density": 22.48,
+  "atomic_density_cm3": 7.118e+22,
+  "fermi_velocity": 1.073,
+  "heat_of_sublimation": 8.13,
+  "isotopes": [
+   {
+    "A": 184,
+    "mass": 183.9524929,
+    "abundance": 0.02
+   },
+   {
+    "A": 186,
+    "mass": 185.9538376,
+    "abundance": 1.59
+   },
+   {
+    "A": 187,
+    "mass": 186.9557496,
+    "abundance": 1.96
+   },
+   {
+    "A": 188,
+    "mass": 187.9558373,
+    "abundance": 13.239999999999998
+   },
+   {
+    "A": 189,
+    "mass": 188.9581459,
+    "abundance": 16.150000000000002
+   },
+   {
+    "A": 190,
+    "mass": 189.9584454,
+    "abundance": 26.26
+   },
+   {
+    "A": 192,
+    "mass": 191.9614788,
+    "abundance": 40.78
+   }
+  ]
+ },
+ {
+  "Z": 77,
+  "symbol": "Ir",
+  "name": "Iridium",
+  "mai_A": 193,
+  "mai_mass": 193.0,
+  "natural_mass": 192.2,
+  "density": 22.421,
+  "atomic_density_cm3": 7.025e+22,
+  "fermi_velocity": 1.095,
+  "heat_of_sublimation": 6.9,
+  "isotopes": [
+   {
+    "A": 191,
+    "mass": 190.9605915,
+    "abundance": 37.230000000000004
+   },
+   {
+    "A": 193,
+    "mass": 192.9629238,
+    "abundance": 62.77
+   }
+  ]
+ },
+ {
+  "Z": 78,
+  "symbol": "Pt",
+  "name": "Platinum",
+  "mai_A": 195,
+  "mai_mass": 195.0,
+  "natural_mass": 195.08,
+  "density": 21.45,
+  "atomic_density_cm3": 6.622e+22,
+  "fermi_velocity": 1.238,
+  "heat_of_sublimation": 5.86,
+  "isotopes": [
+   {
+    "A": 190,
+    "mass": 189.9599498,
+    "abundance": 0.012
+   },
+   {
+    "A": 192,
+    "mass": 191.9610427,
+    "abundance": 0.782
+   },
+   {
+    "A": 194,
+    "mass": 193.9626835,
+    "abundance": 32.864
+   },
+   {
+    "A": 195,
+    "mass": 194.9647943,
+    "abundance": 33.775
+   },
+   {
+    "A": 196,
+    "mass": 195.9649546,
+    "abundance": 25.211
+   },
+   {
+    "A": 198,
+    "mass": 197.9678967,
+    "abundance": 7.356
+   }
+  ]
+ },
+ {
+  "Z": 79,
+  "symbol": "Au",
+  "name": "Gold",
+  "mai_A": 197,
+  "mai_mass": 197.0,
+  "natural_mass": 196.97,
+  "density": 19.311,
+  "atomic_density_cm3": 5.904e+22,
+  "fermi_velocity": 1.288,
+  "heat_of_sublimation": 3.8,
+  "isotopes": [
+   {
+    "A": 197,
+    "mass": 196.9665701,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 80,
+  "symbol": "Hg",
+  "name": "Mercury",
+  "mai_A": 202,
+  "mai_mass": 202.0,
+  "natural_mass": 200.59,
+  "density": 13.5462,
+  "atomic_density_cm3": 4.067e+22,
+  "fermi_velocity": 0.787,
+  "heat_of_sublimation": 0.64,
+  "isotopes": [
+   {
+    "A": 196,
+    "mass": 195.965833,
+    "abundance": 0.15
+   },
+   {
+    "A": 198,
+    "mass": 197.9667692,
+    "abundance": 10.040000000000001
+   },
+   {
+    "A": 199,
+    "mass": 198.968281,
+    "abundance": 16.939999999999998
+   },
+   {
+    "A": 200,
+    "mass": 199.9683269,
+    "abundance": 23.14
+   },
+   {
+    "A": 201,
+    "mass": 200.9703031,
+    "abundance": 13.170000000000002
+   },
+   {
+    "A": 202,
+    "mass": 201.9706436,
+    "abundance": 29.74
+   },
+   {
+    "A": 204,
+    "mass": 203.973494,
+    "abundance": 6.819999999999999
+   }
+  ]
+ },
+ {
+  "Z": 81,
+  "symbol": "Tl",
+  "name": "Thallium",
+  "mai_A": 205,
+  "mai_mass": 205.0,
+  "natural_mass": 204.38,
+  "density": 11.85,
+  "atomic_density_cm3": 3.492e+22,
+  "fermi_velocity": 0.664,
+  "heat_of_sublimation": 1.88,
+  "isotopes": [
+   {
+    "A": 203,
+    "mass": 202.9723441,
+    "abundance": 29.515
+   },
+   {
+    "A": 205,
+    "mass": 204.9744273,
+    "abundance": 70.485
+   }
+  ]
+ },
+ {
+  "Z": 82,
+  "symbol": "Pb",
+  "name": "Lead",
+  "mai_A": 208,
+  "mai_mass": 208.0,
+  "natural_mass": 207.19,
+  "density": 11.3437,
+  "atomic_density_cm3": 3.297e+22,
+  "fermi_velocity": 0.849,
+  "heat_of_sublimation": 2.03,
+  "isotopes": [
+   {
+    "A": 204,
+    "mass": 203.9730435,
+    "abundance": 1.4000000000000001
+   },
+   {
+    "A": 206,
+    "mass": 205.9744652,
+    "abundance": 24.099999999999998
+   },
+   {
+    "A": 207,
+    "mass": 206.9758968,
+    "abundance": 22.1
+   },
+   {
+    "A": 208,
+    "mass": 207.976652,
+    "abundance": 52.400000000000006
+   }
+  ]
+ },
+ {
+  "Z": 83,
+  "symbol": "Bi",
+  "name": "Bismuth",
+  "mai_A": 209,
+  "mai_mass": 209.0,
+  "natural_mass": 208.98,
+  "density": 9.8,
+  "atomic_density_cm3": 2.824e+22,
+  "fermi_velocity": 0.884,
+  "heat_of_sublimation": 2.17,
+  "isotopes": [
+   {
+    "A": 209,
+    "mass": 208.9803986,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 84,
+  "symbol": "Po",
+  "name": "Polonium",
+  "mai_A": 209,
+  "mai_mass": 208.982,
+  "natural_mass": 210.0,
+  "density": 9.2511,
+  "atomic_density_cm3": 2.653e+22,
+  "fermi_velocity": 0.807,
+  "heat_of_sublimation": 1.5,
+  "isotopes": []
+ },
+ {
+  "Z": 85,
+  "symbol": "At",
+  "name": "Astatine",
+  "mai_A": 210,
+  "mai_mass": 210.0,
+  "natural_mass": 210.0,
+  "density": 10.0,
+  "atomic_density_cm3": 2.868e+22,
+  "fermi_velocity": 0.434,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 86,
+  "symbol": "Rn",
+  "name": "Radon",
+  "mai_A": 222,
+  "mai_mass": 222.0,
+  "natural_mass": 222.0,
+  "density": 9.91,
+  "atomic_density_cm3": 2.688e+22,
+  "fermi_velocity": 0.419,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 87,
+  "symbol": "Fr",
+  "name": "Francium",
+  "mai_A": 223,
+  "mai_mass": 223.0,
+  "natural_mass": 223.0,
+  "density": 10.0,
+  "atomic_density_cm3": 2.7e+22,
+  "fermi_velocity": 0.436,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 88,
+  "symbol": "Ra",
+  "name": "Radium",
+  "mai_A": 226,
+  "mai_mass": 226.0,
+  "natural_mass": 226.0,
+  "density": 5.0222,
+  "atomic_density_cm3": 1.338e+22,
+  "fermi_velocity": 0.515,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 89,
+  "symbol": "Ac",
+  "name": "Actinium",
+  "mai_A": 227,
+  "mai_mass": 227.0,
+  "natural_mass": 227.0,
+  "density": 10.0,
+  "atomic_density_cm3": 2.653e+22,
+  "fermi_velocity": 0.731,
+  "heat_of_sublimation": 0.0,
+  "isotopes": []
+ },
+ {
+  "Z": 90,
+  "symbol": "Th",
+  "name": "Thorium",
+  "mai_A": 232,
+  "mai_mass": 232.0,
+  "natural_mass": 232.0,
+  "density": 11.658,
+  "atomic_density_cm3": 3.026e+22,
+  "fermi_velocity": 0.811,
+  "heat_of_sublimation": 5.93,
+  "isotopes": [
+   {
+    "A": 230,
+    "mass": 230.0331323,
+    "abundance": 0.02
+   },
+   {
+    "A": 232,
+    "mass": 232.0380536,
+    "abundance": 99.98
+   }
+  ]
+ },
+ {
+  "Z": 91,
+  "symbol": "Pa",
+  "name": "Protactinium",
+  "mai_A": 231,
+  "mai_mass": 231.0,
+  "natural_mass": 231.0,
+  "density": 15.37,
+  "atomic_density_cm3": 4.007e+22,
+  "fermi_velocity": 1.958,
+  "heat_of_sublimation": 0.0,
+  "isotopes": [
+   {
+    "A": 231,
+    "mass": 231.0358825,
+    "abundance": 100.0
+   }
+  ]
+ },
+ {
+  "Z": 92,
+  "symbol": "U",
+  "name": "Uranium",
+  "mai_A": 238,
+  "mai_mass": 238.04,
+  "natural_mass": 238.03,
+  "density": 19.043,
+  "atomic_density_cm3": 4.818e+22,
+  "fermi_velocity": 1.026,
+  "heat_of_sublimation": 5.42,
+  "isotopes": []
+ }
+]

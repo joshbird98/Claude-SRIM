@@ -1,0 +1,133 @@
+"""Run a prepared job on all CPU cores."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+
+from . import kernel as K
+from .prepare import Prepared
+
+_compile_lock = threading.Lock()
+_compiled = False
+
+
+def _call(prep: Prepared, i0, i1, seed, tally, scal, ion_rec, stack, sput_buf, sput_n):
+    a = prep.arrays
+    K.transport(
+        i0, i1, seed,
+        a["E0"], a["cos_a"], a["sin_a"],
+        a["layer_x1"], a["layer_N"], a["layer_pmax0"], a["layer_ls0"], a["layer_atom_start"], a["layer_atom_n"],
+        a["atom_Z"], a["atom_M"], a["atom_Ed"], a["atom_El"], a["atom_Es"], a["atom_cumfrac"],
+        a["sp_Z"],
+        a["pair_a"], a["pair_f"], a["pair_gamma"], a["pair_mr"],
+        a["fp_a"], a["fp_f"], a["fp_epsdg"],
+        a["se_tab"], a["om_tab"], a["lnE0"], a["inv_dlnE"], a["nE"],
+        a["mode"], a["fp_algo"], a["straggling"], a["ion_Ef"], a["rec_Ef"],
+        a["kd_const"], a["eps_const"], a["nrt_average_Ed"],
+        a["inv_bin"], a["nbins"], tally, scal, ion_rec, stack, sput_buf, sput_n,
+    )
+
+
+class RunData:
+    """Raw accumulated results of a run (before analysis)."""
+
+    def __init__(self, prep: Prepared, n_ions, threads):
+        self.prep = prep
+        self.n_ions = n_ions
+        self.threads = threads
+        nb = prep.arrays["nbins"]
+        self.tally = np.zeros((prep.n_rows, nb))
+        self.tally_sq = np.zeros((prep.n_rows, nb))  # sum over chunks of (chunk mean)^2 * chunk size
+        self.scal = np.zeros(prep.n_scalars)
+        self.ion_rec = np.zeros((n_ions, 8))
+        self.sputtered = np.zeros((0, 8))
+        self.elapsed_s = 0.0
+        self.n_chunks = 0
+
+
+def default_threads() -> int:
+    return max(1, os.cpu_count() or 1)
+
+
+def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
+    global _compiled
+    sim = prep.job.simulation
+    n = sim.ions
+    threads = sim.threads or default_threads()
+    threads = max(1, min(threads, n))
+    nb = prep.arrays["nbins"]
+
+    # Compile once (single-threaded) before fanning out.
+    with _compile_lock:
+        if not _compiled:
+            t = np.zeros((prep.n_rows, nb))
+            sc = np.zeros(prep.n_scalars)
+            rec = np.zeros((1, 8))
+            st = np.zeros((1000, 8))
+            sb = np.zeros((10, 8))
+            sn = np.zeros(1, dtype=np.int64)
+            _call(prep, 0, 1, 987654321, t, sc, rec, st, sb, sn)
+            _compiled = True
+
+    data = RunData(prep, n, threads)
+    chunk = int(min(2000, max(20, n // (threads * 20))))
+    starts = list(range(0, n, chunk))
+    next_idx = [0]
+    idx_lock = threading.Lock()
+    done = [0]
+    completed = np.zeros(n, dtype=bool)
+    t0 = time.time()
+    sput_cap = max(1000, sim.max_sputter_records // threads)
+
+    def worker():
+        tally = np.zeros((prep.n_rows, nb))
+        tally_sq = np.zeros((prep.n_rows, nb))
+        ctally = np.zeros((prep.n_rows, nb))
+        scal = np.zeros(prep.n_scalars)
+        stack = np.zeros((sim.max_recoils, 8))
+        sput_buf = np.zeros((sput_cap, 8))
+        sput_n = np.zeros(1, dtype=np.int64)
+        n_chunks = 0
+        while True:
+            if stop_event is not None and stop_event.is_set():
+                break
+            with idx_lock:
+                if next_idx[0] >= len(starts):
+                    break
+                i0 = starts[next_idx[0]]
+                next_idx[0] += 1
+            i1 = min(n, i0 + chunk)
+            ctally[:] = 0.0
+            _call(prep, i0, i1, sim.seed, ctally, scal, data.ion_rec[i0:i1], stack, sput_buf, sput_n)
+            tally += ctally
+            m = i1 - i0
+            tally_sq += ctally * ctally / m
+            n_chunks += 1
+            with idx_lock:
+                completed[i0:i1] = True
+                done[0] += m
+                if progress is not None:
+                    progress(done[0], n, time.time() - t0)
+        return tally, tally_sq, scal, sput_buf[: sput_n[0]].copy(), n_chunks
+
+    with ThreadPoolExecutor(max_workers=threads) as ex:
+        futs = [ex.submit(worker) for _ in range(threads)]
+        parts = [f.result() for f in futs]
+
+    for tally, tally_sq, scal, sput, nc in parts:
+        data.tally += tally
+        data.tally_sq += tally_sq
+        data.scal += scal
+        data.n_chunks += nc
+        if len(sput):
+            data.sputtered = np.vstack([data.sputtered, sput])
+    data.n_ions = int(completed.sum())
+    if data.n_ions < n:
+        data.ion_rec = data.ion_rec[completed]
+    data.elapsed_s = time.time() - t0
+    return data

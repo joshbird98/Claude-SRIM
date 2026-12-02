@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "strata-ions"
+version = "0.1.0"
+description = "STRATA: multi-core ion stopping and transport simulation reproducing SRIM/TRIM physics"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Josh Bird" }]
+dependencies = [
+  "numpy>=1.24",
+  "numba>=0.59",
+  "pydantic>=2.5",
+  "click>=8.1",
+]
+
+[project.optional-dependencies]
+excel = ["xlsxwriter>=3.1"]
+hdf5 = ["h5py>=3.9"]
+plots = ["matplotlib>=3.7"]
+all = ["xlsxwriter>=3.1", "h5py>=3.9", "matplotlib>=3.7", "jinja2>=3.1"]
+dev = ["pytest>=7", "periodictable>=1.6", "scipy>=1.10"]
+
+[project.scripts]
+strata = "strata.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"strata.data" = ["*.json", "*.npz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

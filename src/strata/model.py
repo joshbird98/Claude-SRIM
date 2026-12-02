@@ -1,0 +1,178 @@
+"""Job description: ion, target, simulation settings and outputs.
+
+A job can be written as TOML/JSON (see the help guide) or built in Python::
+
+    from strata import Job, Ion, Layer, Element
+    job = Job(
+        ion=Ion(species="Si-28", energy_keV=30),
+        target=[Layer(name="Si", thickness="200 nm", density=2.3212, elements=[Element(element="Si")])],
+    )
+
+All lengths are stored in Angstrom internally; strings with units ("200 nm",
+"1.5 um", "5000 A") are accepted wherever a thickness is expected.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import List, Literal, Optional, Union
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from . import elements as _el
+
+_LENGTH_UNITS = {
+    "a": 1.0, "ang": 1.0, "angstrom": 1.0, "Å": 1.0,
+    "nm": 10.0, "um": 1.0e4, "µm": 1.0e4, "micron": 1.0e4, "mm": 1.0e7, "cm": 1.0e8, "m": 1.0e10,
+}
+
+
+def parse_length_A(value) -> float:
+    """Convert a number (Angstrom) or a string such as '200 nm' to Angstrom."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    m = re.fullmatch(r"\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([A-Za-zµÅ]*)\s*", str(value))
+    if not m:
+        raise ValueError(f"Cannot read length '{value}'")
+    num, unit = float(m.group(1)), m.group(2) or "A"
+    key = unit if unit in _LENGTH_UNITS else unit.lower()
+    if key not in _LENGTH_UNITS:
+        raise ValueError(f"Unknown length unit '{unit}' in '{value}'")
+    return num * _LENGTH_UNITS[key]
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Element(_Base):
+    """One element of a layer."""
+
+    element: str = Field(description="Symbol, name or isotope, e.g. 'Si', 'silicon', 'Si-28'")
+    fraction: float = Field(1.0, gt=0, description="Stoichiometric amount (normalised within the layer)")
+    mass: Optional[float] = Field(None, gt=0, description="Atomic mass [amu]; default: natural mass")
+    Ed: Optional[float] = Field(None, ge=0, description="Displacement energy [eV]")
+    El: Optional[float] = Field(None, ge=0, description="Lattice binding energy [eV]")
+    Es: Optional[float] = Field(None, ge=0, description="Surface binding energy [eV]")
+
+    def resolved(self) -> dict:
+        el, iso_mass = _el.parse_species(self.element)
+        is_isotope = bool(re.search(r"\d", self.element))
+        mass = self.mass if self.mass else (iso_mass if is_isotope else el.natural_mass)
+        return {
+            "Z": el.Z,
+            "symbol": el.symbol,
+            "mass": mass,
+            "Ed": el.default_Ed if self.Ed is None else self.Ed,
+            "El": el.default_El if self.El is None else self.El,
+            "Es": el.default_Es if self.Es is None else self.Es,
+            "fraction": self.fraction,
+        }
+
+
+class Layer(_Base):
+    """A target layer. Layers are stacked from the surface downwards."""
+
+    name: str = ""
+    thickness: Union[float, str] = Field(description="Thickness: number in Angstrom or e.g. '200 nm'")
+    density: Optional[float] = Field(None, gt=0, description="Mass density [g/cm3]")
+    elements: List[Element]
+    phase: Literal["solid", "gas"] = "solid"
+    compound_correction: float = Field(1.0, gt=0, description="Multiplier on Bragg's-rule stopping")
+
+    @field_validator("elements", mode="before")
+    @classmethod
+    def _composition_shorthand(cls, v):
+        # allow {"Al": 2, "O": 3}
+        if isinstance(v, dict):
+            return [{"element": k, "fraction": float(x)} for k, x in v.items()]
+        return v
+
+    @property
+    def thickness_A(self) -> float:
+        return parse_length_A(self.thickness)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.thickness_A <= 0:
+            raise ValueError("layer thickness must be positive")
+        if self.density is None:
+            if len(self.elements) == 1:
+                self.density = _el.parse_species(self.elements[0].element)[0].density
+            else:
+                raise ValueError(f"layer '{self.name}': density is required for compounds")
+        if not self.name:
+            self.name = "".join(e.element for e in self.elements)
+        return self
+
+
+class Ion(_Base):
+    species: str = Field(description="Ion: symbol, name or isotope, e.g. 'B', 'Si-28', '28Si'")
+    energy_keV: float = Field(gt=0, description="Kinetic energy [keV]")
+    angle_deg: float = Field(0.0, ge=0, lt=90, description="Angle of incidence from the surface normal")
+    mass: Optional[float] = Field(None, gt=0, description="Mass [amu]; default: most abundant isotope")
+
+    def resolved(self) -> dict:
+        el, mass = _el.parse_species(self.species)
+        return {"Z": el.Z, "symbol": el.symbol, "mass": self.mass or mass}
+
+
+class Simulation(_Base):
+    mode: Literal["ions-only", "quick", "full", "monolayer"] = Field(
+        "quick",
+        description=(
+            "quick = SRIM 'Ion distribution and quick calculation of damage' (Kinchin-Pease); "
+            "full = SRIM 'Detailed calculation with full damage cascades'; "
+            "monolayer = SRIM 'Monolayer collision steps / surface sputtering'; "
+            "ions-only = ion tracks without damage bookkeeping"
+        ),
+    )
+    ions: int = Field(10000, gt=0)
+    seed: int = Field(1, ge=0)
+    threads: int = Field(0, ge=0, description="0 = use all cores")
+    flight_path: Literal["srim", "trim85", "poisson", "monolayer"] = "srim"
+    tmin_eV: float = Field(0.2, gt=0, description="Minimum energy transfer setting the free flight path")
+    straggling: Literal["none", "bohr", "chu", "yang"] = "chu"
+    stopping: Literal["srim13", "srim96"] = "srim13"
+    ion_final_energy_eV: float = Field(1.0, gt=0)
+    recoil_final_energy_eV: Optional[float] = Field(
+        None, description="Energy below which recoils stop; default 1 eV"
+    )
+    depth_bins: int = Field(100, ge=10, le=100000)
+    nrt_ed: Literal["element", "average"] = "element"
+    lss_eps_const: float = 0.01014
+    lss_kd_const: float = 0.1334
+    max_recoils: int = Field(500_000, ge=1000)
+    max_sputter_records: int = Field(2_000_000, ge=0)
+
+
+class Output(_Base):
+    directory: Optional[str] = None
+    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5", "range3d"]] = ["srim", "csv", "json"]
+
+
+class Job(_Base):
+    title: str = ""
+    ion: Ion
+    target: List[Layer]
+    simulation: Simulation = Simulation()
+    output: Output = Output()
+
+    @field_validator("target", mode="before")
+    @classmethod
+    def _target_shorthand(cls, v):
+        if isinstance(v, dict) and "layers" in v:
+            return v["layers"]
+        return v
+
+    @model_validator(mode="after")
+    def _title(self):
+        if not self.title:
+            ion = self.ion.resolved()
+            names = " / ".join(L.name for L in self.target)
+            self.title = f"{ion['symbol']} {self.ion.energy_keV:g} keV -> {names}"
+        return self
+
+    @property
+    def total_thickness_A(self) -> float:
+        return sum(L.thickness_A for L in self.target)
