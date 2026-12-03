@@ -132,11 +132,19 @@ def test_read_srim_sputter_totals_per_element(tmp_path):
     from strata.srimio import read_srim_folder
     d = tmp_path / "SRIM Restore"
     d.mkdir()
-    (d / "TDATA.sav").write_text(
-        "Lowest E,  Ed(min)  (eV)\r\n 1             15 \r\n"
-        "Total Sputtered Atoms and Energy (eV)     (Target Atoms 1 - 2  )\r\n"
-        "    4.294E+003 5.390E+004 1.909E+004 1.425E+005 \r\n")
+    (d / "TDATA.sav").write_bytes(
+        b"Lowest E,  Ed(min)  (eV)\r\n 1             15 \r\n"
+        b"Total Sputtered Atoms and Energy (eV)     (Target Atoms 1 - 2  )\r\n"
+        b"    4.294E+003 5.390E+004 1.909E+004 1.425E+005 \r\n")
     run = read_srim_folder(tmp_path)
     assert run.sputtered_atoms == pytest.approx(23384.0)
     assert run.sputtered_by_atom[1] == pytest.approx((19090.0, 142500.0))
     assert run.lowest_energy_eV == 1.0
+
+
+def test_read_srim_tolerates_doubled_carriage_returns(tmp_path):
+    from strata.srimio import read_srim_folder
+    d = tmp_path / "SRIM Restore"
+    d.mkdir()
+    (d / "TDATA.sav").write_bytes(b"Lowest E,  Ed(min)  (eV)\r\r\n 1             15 \r\r\n")
+    assert read_srim_folder(tmp_path).lowest_energy_eV == 1.0

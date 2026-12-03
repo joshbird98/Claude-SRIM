@@ -23,7 +23,17 @@ def _f(tok: str) -> float:
 
 
 def _read(path: Path) -> list:
-    return path.read_bytes().decode("latin-1").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    # SRIM writes CRLF; a file that passed through a text-mode copy may have CR CR LF
+    txt = path.read_bytes().decode("latin-1")
+    return txt.replace("\r\r\n", "\n").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
+def _next_data_line(lines: list, i: int) -> str:
+    """The first non-empty line after line i."""
+    for ln in lines[i + 1:]:
+        if ln.strip():
+            return ln
+    return ""
 
 
 def _table(lines: list):
@@ -171,9 +181,9 @@ def read_srim_folder(folder) -> SrimRun:
         L = [ln.replace("\x00", "") for ln in _read(sav)]
         for i, ln in enumerate(L):
             if ln.startswith("Lowest E"):
-                r.lowest_energy_eV = _f(L[i + 1].split()[0])
+                r.lowest_energy_eV = _f(_next_data_line(L, i).split()[0])
             if ln.startswith("Total Sputtered Atoms"):
-                t = [_f(x) for x in L[i + 1].split()]
+                t = [_f(x) for x in _next_data_line(L, i).split()]
                 pairs = [(t[k], t[k + 1]) for k in range(0, len(t) - 1, 2)]
                 r.sputtered_by_atom = pairs
                 r.sputtered_atoms = sum(a for a, _ in pairs)
