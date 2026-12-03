@@ -234,7 +234,8 @@ class MainWindow(QMainWindow):
             t.addAction(a)
         h = mb.addMenu("&Help")
         h.addAction(self.a_help)
-        for label, page in (("Job files", "job-files.md"), ("Batch runs and reports", "batch.md"),
+        for label, page in (("Using the desktop app", "gui.md"), ("The library", "library.md"),
+                            ("Job files", "job-files.md"), ("Batch runs and reports", "batch.md"),
                             ("Output files", "outputs.md"), ("Physics", "physics.md"),
                             ("Validation against SRIM", "validation.md")):
             h.addAction(label, lambda p=page: self._help(p))
