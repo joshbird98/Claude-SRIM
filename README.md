@@ -21,6 +21,9 @@ strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml
 strata batch sweep.toml                      # 8 runs, one combined report
 ```
 
+On a computer without access to this repository, install from the wheel file instead; see
+[Installing on another computer](docs/installing.md).
+
 Results (HTML report, JSON summary, CSV profiles, Excel workbook with charts, SRIM-format text
 files) go to `b50_results/`; a batch adds `batch_report.html` and `batch_summary.xlsx`. The help
 guide is in [`docs/`](docs/index.md); build it with `mkdocs serve`.

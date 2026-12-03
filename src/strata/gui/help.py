@@ -13,9 +13,12 @@ DOCS_URL = "https://github.com/joshbird98/Claude-SRIM/blob/main/docs/index.md"
 
 
 def docs_dir():
-    """The repository's docs folder (present for 'pip install -e .' installs)."""
-    p = Path(__file__).resolve().parents[3] / "docs"
-    return p if (p / "index.md").exists() else None
+    """The help guide: inside the installed package, or the repository's docs folder (editable installs)."""
+    here = Path(__file__).resolve()
+    for p in (here.parents[1] / "docs", here.parents[3] / "docs"):
+        if (p / "index.md").exists():
+            return p
+    return None
 
 
 _ADMON = re.compile(r'^(\s*)!!!\s+(\w+)(?:\s+"([^"]*)")?\s*$')

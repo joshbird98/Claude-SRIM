@@ -40,6 +40,24 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q tests/test_gui.py
 
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the wheel (one file that installs STRATA anywhere)
+        run: python -m pip wheel --no-deps -w dist .
+      - name: Check it installs and runs
+        run: |
+          python -m pip install "$(ls dist/*.whl)"
+          cd /tmp && strata info && strata new -i B -e 20 -t Si -n 200 -o b.toml && strata run b.toml -q -f json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strata-wheel
+          path: dist/*.whl
+
   docs:
     runs-on: ubuntu-latest
     steps:

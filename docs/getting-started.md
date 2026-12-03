@@ -11,6 +11,9 @@ cd Claude-SRIM
 pip install -e ".[all]"
 ```
 
+To install on a computer without access to the repository, see
+[Installing on another computer](installing.md).
+
 For the desktop app as well, use `pip install -e ".[all,gui]"` and start it with `strata-gui`
 (see [Desktop app](gui.md)). The rest of this page uses the command line.
 

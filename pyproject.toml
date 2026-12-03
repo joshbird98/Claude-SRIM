@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "strata-ions"
-version = "0.1.0"
+dynamic = ["version"]
 description = "STRATA: multi-core ion stopping and transport simulation reproducing SRIM/TRIM physics"
 readme = "README.md"
 license = { text = "MIT" }
@@ -31,6 +31,9 @@ strata = "strata.cli:main"
 
 [project.gui-scripts]
 strata-gui = "strata.gui:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "strata.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
