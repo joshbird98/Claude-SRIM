@@ -13,3 +13,9 @@ site/
 # validation caches
 validation/srim_comparison/cases/
 validation/speed_benchmark.csv
+
+# SRIM reference kit outputs (stay on the computer that ran SRIM)
+srim_reference/results/
+srim_reference/results_smoketest/
+srim_reference/work/
+srim_reference/srim_reference_results_*.zip

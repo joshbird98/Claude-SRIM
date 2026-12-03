@@ -3,8 +3,9 @@
 SRIM's run times come from ``summary.csv`` in the reference results folder. Run this
 script on that computer so both programs use the same hardware:
 
-    python validation/speed_benchmark.py path/to/srim_reference_results
-    python validation/speed_benchmark.py path/to/srim_reference_results --cases R04,R07,D01 --single-thread
+    python validation/speed_benchmark.py                 (uses srim_reference/results)
+    python validation/speed_benchmark.py --single-thread
+    python validation/speed_benchmark.py path/to/results_or_zip --cases R04,R07,D01
 
 By default every case is run with all CPU threads (what a user gets). ``--single-thread``
 also runs each case on one thread, which compares the per-core speed of the two programs.
@@ -29,9 +30,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE))
 
 import strata  # noqa: E402
 from strata.trimin import read_trim_in  # noqa: E402
+from srim_results import find_results  # noqa: E402
 
 INVALID_SRIM_SECONDS = 5000.0  # longer runs were interrupted by the computer sleeping
 
@@ -47,14 +50,16 @@ def run_case(trim_in: Path, ions: int, threads: int) -> float:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("results", help="SRIM reference results folder (contains summary.csv)")
+    ap.add_argument("results", nargs="?", default=None,
+                    help="SRIM reference results folder or zip (default: srim_reference/results)")
     ap.add_argument("--cases", default="", help="comma-separated case IDs (default: all with a valid SRIM time)")
     ap.add_argument("--threads", type=int, default=0, help="threads for the main run (0 = all)")
     ap.add_argument("--single-thread", action="store_true", help="also time each case on one thread")
     ap.add_argument("--out", default=str(HERE / "speed_benchmark.csv"))
     args = ap.parse_args(argv)
 
-    results = Path(args.results)
+    results = find_results(args.results)
+    print(f"SRIM results: {results}")
     rows = list(csv.DictReader((results / "summary.csv").open()))
     wanted = {c for c in args.cases.split(",") if c}
     threads = args.threads or os.cpu_count() or 1

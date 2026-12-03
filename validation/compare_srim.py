@@ -9,7 +9,7 @@ STRATA results are cached in ``<out>/cases/`` so the report can be rebuilt quick
 
 Usage::
 
-    python validation/compare_srim.py <srim_results_folder> [--out validation/srim_comparison]
+    python validation/compare_srim.py [srim_results_folder_or_zip] [--out validation/srim_comparison]
            [--cases R01,D01] [--scale 1.0] [--rerun]
 """
 
@@ -40,6 +40,7 @@ from strata.trimin import read_trim_in  # noqa: E402
 
 sys.path.insert(0, str(HERE))
 from report_html import render_report  # noqa: E402
+from srim_results import find_results  # noqa: E402
 
 GROUP_NAMES = {"R": "Ranges and quick damage", "D": "Full damage cascades", "S": "Sputtering (monolayer steps)"}
 
@@ -540,14 +541,15 @@ side by side on the reference laptop, STRATA ran on a 2-core cloud machine, so t
 # ----------------------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("results", help="folder with the SRIM reference results (one sub-folder per case)")
+    ap.add_argument("results", nargs="?", default=None,
+                    help="SRIM reference results folder or zip (default: srim_reference/results)")
     ap.add_argument("--out", default=str(HERE / "srim_comparison"), help="output folder")
     ap.add_argument("--cases", default="", help="comma-separated case IDs (default: all)")
     ap.add_argument("--scale", type=float, default=1.0, help="STRATA ions = SRIM ions x scale")
     ap.add_argument("--rerun", action="store_true", help="ignore cached STRATA results")
     args = ap.parse_args(argv)
 
-    results = Path(args.results)
+    results = find_results(args.results)
     out = Path(args.out)
     cache = out / "cases"
     cache.mkdir(parents=True, exist_ok=True)
