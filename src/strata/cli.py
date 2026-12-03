@@ -594,6 +594,36 @@ def gui(job):
 
 
 @main.command()
+@click.option("--desktop", is_flag=True, help="Also put a shortcut on the desktop")
+@click.option("--remove", is_flag=True, help="Remove the shortcuts again")
+def shortcut(desktop, remove):
+    """Add STRATA to the Start menu, so Windows Search finds it and it can be pinned.
+
+    \b
+    On Windows this makes a "STRATA" shortcut (with the STRATA icon) in your Start menu:
+    press the Windows key, type STRATA, then right-click it and choose "Pin to taskbar".
+    On Linux it adds STRATA to the applications menu. Run it again after moving Python.
+    """
+    from . import shortcut as sc
+
+    try:
+        if remove:
+            gone = sc.remove()
+            click.echo("\n".join(f"Removed {f}" for f in gone) or "No STRATA shortcuts found")
+            return
+        made = sc.install(desktop=desktop)
+    except Exception as exc:
+        _err(f"Could not make the shortcut: {exc}")
+        sys.exit(1)
+    for f in made:
+        click.echo(f"Made {f}")
+    target, args = sc.gui_command()
+    click.echo(f"It starts: {target} {args}".rstrip())
+    if sys.platform == "win32":
+        click.echo('Press the Windows key and type STRATA. Right-click it to "Pin to taskbar" or "Pin to Start".')
+
+
+@main.command()
 @click.option("--json", "as_json", is_flag=True)
 def info(as_json):
     """Show version, CPU and library information."""

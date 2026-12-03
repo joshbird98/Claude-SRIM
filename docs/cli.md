@@ -80,6 +80,12 @@ results there.
 Opens the [desktop app](gui.md), optionally with a job file: `strata gui b50.toml`. It needs the
 GUI packages (`pip install -e ".[gui]"`). `strata-gui` does the same without a console window.
 
+## `strata shortcut`
+
+Adds STRATA to the Windows Start menu (with `--desktop`, to the desktop too), so Windows Search
+finds it and it can be pinned to the taskbar. On Linux it adds an applications-menu entry.
+`--remove` takes the shortcuts away.
+
 ## `strata info`
 
 Version, CPU count and library versions.

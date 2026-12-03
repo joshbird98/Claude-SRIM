@@ -29,6 +29,7 @@ guide is in [`docs/`](docs/index.md); build it with `mkdocs serve`.
 
 ```bash
 pip install -e ".[gui]"
+strata shortcut      # once: adds STRATA to the Start menu, to search for and pin
 strata-gui
 ```
 

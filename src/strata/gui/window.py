@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import time
 import traceback
 from pathlib import Path
@@ -46,7 +47,17 @@ def unique_dir(base: Path) -> Path:
 
 
 def app_icon() -> QIcon:
-    """A small drawn icon: layers of a target with an ion track."""
+    """The STRATA icon: layers of a target with an ion track (the same file the shortcuts use)."""
+    f = Path(__file__).resolve().parent / "strata.ico"
+    if f.exists():
+        icon = QIcon(str(f))
+        if not icon.isNull():
+            return icon
+    return draw_icon()
+
+
+def draw_icon() -> QIcon:
+    """The icon drawn from scratch (used to make strata.ico and strata.png)."""
     icon = QIcon()
     for size in (16, 24, 32, 48, 64, 128, 256):
         pm = QPixmap(size, size)
@@ -240,6 +251,9 @@ class MainWindow(QMainWindow):
                             ("Validation against SRIM", "validation.md")):
             h.addAction(label, lambda p=page: self._help(p))
         h.addSeparator()
+        if sys.platform == "win32" or sys.platform.startswith("linux"):
+            h.addAction("Add STRATA to the Start menu" if sys.platform == "win32" else "Add STRATA to the applications menu",
+                        self.add_shortcut)
         h.addAction(self.a_about)
 
     def _make_toolbar(self):
@@ -855,6 +869,22 @@ class MainWindow(QMainWindow):
         from .help import show_help
 
         self._help_dlg = show_help(self, page)
+
+    def add_shortcut(self):
+        from .. import shortcut as sc
+
+        try:
+            made = sc.install()
+        except Exception as e:
+            QMessageBox.warning(self, "No shortcut made", str(e))
+            return
+        if sys.platform == "win32":
+            QMessageBox.information(self, "STRATA is in the Start menu",
+                                    "Press the Windows key and type STRATA to start it.\n\nTo keep it on the taskbar, "
+                                    "right-click STRATA in the search results (or this window's taskbar button) and "
+                                    "choose 'Pin to taskbar'.")
+        else:
+            QMessageBox.information(self, "STRATA is in the applications menu", f"Made {made[0]}")
 
     def about(self):
         QMessageBox.about(self, "About STRATA", (

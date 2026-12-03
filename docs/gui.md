@@ -23,9 +23,17 @@ strata-gui                 # no console window
 strata gui my_job.toml     # from a terminal, optionally opening a job
 ```
 
-On Windows, `strata-gui.exe` is in your Python `Scripts` folder (`where strata-gui` shows
-it). Right-click it and choose *Send to › Desktop (create shortcut)* to start STRATA like any
-other program. A proper installer is planned (see the [plan](plan.md)).
+To start it like any other program, add it to the Start menu once:
+
+```bash
+strata shortcut              # add --desktop for a desktop icon too
+```
+
+Then press the Windows key and type *STRATA*. Right-click it and choose *Pin to taskbar* (or
+*Pin to Start*) to keep it there. The shortcut has the STRATA icon, and the open window and the
+pinned icon share one taskbar button. Run `strata shortcut` again if you reinstall or move
+Python, and `strata shortcut --remove` to take it away. **Help › Add STRATA to the Start menu**
+in the app does the same. (A proper installer is planned; see the [plan](plan.md).)
 
 The first run after installing compiles the simulation engine, which takes about a minute.
 The app starts this in the background as soon as it opens, so it is usually done by the time

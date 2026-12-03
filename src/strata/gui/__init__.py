@@ -24,7 +24,9 @@ def main(argv=None) -> int:
         try:  # own taskbar icon and grouping instead of Python's
             import ctypes
 
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("STRATA.desktop")
+            from ..shortcut import APP_ID
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         except Exception:
             pass
     app = QApplication.instance() or QApplication(argv)
