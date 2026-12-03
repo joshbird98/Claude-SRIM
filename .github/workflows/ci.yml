@@ -57,6 +57,12 @@ jobs:
         with:
           name: strata-wheel
           path: dist/*.whl
+      - name: Build the Claude skill (STRATA wheel + instructions + helper scripts)
+        run: python tools/claude-skill/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claude-skill
+          path: dist/*.skill
 
   docs:
     runs-on: ubuntu-latest

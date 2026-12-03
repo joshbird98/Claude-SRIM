@@ -62,3 +62,13 @@ strata library note 2026-12-03_1142 "Matches the SIMS within 3 nm" --append --ta
 
 The JSON from `strata run` then has a `library` entry (project, experiment, id) and the
 `output_directory` of the run's folder.
+
+## A skill for Claude
+
+`tools/claude-skill/` holds a Claude skill, *strata-ion-implant*. It bundles a STRATA wheel,
+instructions and a helper script, so any Claude chat can install STRATA and answer implant
+questions with real simulations: depth, straggling, energy for a target depth, mask
+thickness, damage, stopping powers. `python tools/claude-skill/build.py` builds
+`dist/strata-ion-implant.skill` from the current code. CI also builds it on every push (the
+*claude-skill* artifact). Add the file as a skill in Claude, and rebuild it when STRATA
+changes.
