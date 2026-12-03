@@ -110,7 +110,7 @@ function lineChart(host, spec){
   // spec: {title, sub, x:[], xLabel, series:[{name, cls, y:[]}], yLabel, logx}
   host.replaceChildren(); H('div','ctitle',host,spec.title); if(spec.sub) H('div','csub',host,spec.sub);
   legend(host, spec.series.map(s=>({name:s.name, cls:s.cls})));
-  const W=Math.max(280, innerW(host)), Hh=200, m={l:52,r:10,t:8,b:34};
+  const W=Math.max(280, innerW(host)), Hh=200, m={l:52,r:22,t:8,b:34};
   const svg=S('svg',{width:W,height:Hh,role:'img','aria-label':spec.title},host);
   const xs=spec.x, lx=spec.logx?(v=>Math.log10(v)):(v=>v);
   let ymax=0; for(const s of spec.series) for(const v of s.y) if(v!==null&&isFinite(v)) ymax=Math.max(ymax,v);
@@ -220,7 +220,7 @@ function caseDetails(){ const host=document.getElementById('cases'); host.replac
 function stoppingSection(){ const st=DATA.stopping; const host=document.getElementById('stopping'); host.replaceChildren(); if(!st.tables.length){H('p','',host,'No SR Module tables found.');return;}
   const ch=H('div','card chart',host); const c=st.curve; const W=Math.max(300,innerW(ch));
   H('div','ctitle',ch,'Electronic stopping: STRATA ÷ SRIM SR Module, all '+st.tables.length+' tables'); H('div','csub',ch,'line: median ratio; shaded band: lowest to highest ratio across tables');
-  const Hh=210,m={l:52,r:12,t:8,b:34}; const svg=S('svg',{width:W,height:Hh,role:'img','aria-label':'stopping ratio'},ch);
+  const Hh=210,m={l:52,r:22,t:8,b:34}; const svg=S('svg',{width:W,height:Hh,role:'img','aria-label':'stopping ratio'},ch);
   const xs=c.eu, lx=v=>Math.log10(v); const x0=lx(xs[0]), x1=lx(xs[xs.length-1]);
   let lo=1,hi=1; c.lo.forEach(v=>{if(v!==null)lo=Math.min(lo,v)}); c.hi.forEach(v=>{if(v!==null)hi=Math.max(hi,v)}); lo=Math.min(lo,0.98); hi=Math.max(hi,1.02);
   const yt=nice(lo,hi,4); const ya=yt[0], yb=yt[yt.length-1];
