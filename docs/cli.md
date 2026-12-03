@@ -68,6 +68,11 @@ strata stopping He SiO2 --density 2.32 --json
 Prints the JSON Schema of a job, for editors, validation and AI agents. `strata schema --batch`
 prints the schema of a batch file (a job with a `[sweep]` table).
 
+## `strata gui`
+
+Opens the [desktop app](gui.md), optionally with a job file: `strata gui b50.toml`. It needs the
+GUI packages (`pip install -e ".[gui]"`). `strata-gui` does the same without a console window.
+
 ## `strata info`
 
 Version, CPU count and library versions.

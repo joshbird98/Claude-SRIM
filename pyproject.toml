@@ -22,11 +22,15 @@ dependencies = [
 excel = ["xlsxwriter>=3.1"]
 hdf5 = ["h5py>=3.9"]
 plots = ["matplotlib>=3.7"]
+gui = ["PySide6>=6.6", "pyqtgraph>=0.13.3", "xlsxwriter>=3.1"]
 all = ["xlsxwriter>=3.1", "h5py>=3.9", "matplotlib>=3.7", "jinja2>=3.1"]
 dev = ["pytest>=7", "periodictable>=1.6", "scipy>=1.10"]
 
 [project.scripts]
 strata = "strata.cli:main"
+
+[project.gui-scripts]
+strata-gui = "strata.gui:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

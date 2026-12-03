@@ -11,6 +11,9 @@ cd Claude-SRIM
 pip install -e ".[all]"
 ```
 
+For the desktop app as well, use `pip install -e ".[all,gui]"` and start it with `strata-gui`
+(see [Desktop app](gui.md)). The rest of this page uses the command line.
+
 Check it works:
 
 ```bash
@@ -30,7 +33,7 @@ compiled. The compiled code is cached, so later runs start straight away.
 
     `-t` takes a chemical formula, optionally with thickness and density
     (`-t "SiO2:50nm:2.32" -t Si` gives an oxide layer on silicon). Without a thickness,
-    STRATA picks a target about twice as thick as the ion's path length.
+    STRATA picks a target three times as thick as the ion's path length, so it stops every ion.
 
 2. **Run it.**
 

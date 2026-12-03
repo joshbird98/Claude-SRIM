@@ -90,3 +90,24 @@ def test_run_report_is_written(tmp_path):
     assert "report.html" in files
     html = (tmp_path / "report.html").read_text(encoding="utf-8")
     assert '"kind":"run"' in html and "Peak concentration" in html
+
+
+def test_batch_from_a_dict_with_callbacks_and_stop(tmp_path):
+    import threading
+
+    from strata.batch import run_batch
+
+    src = {"ion": {"species": "B", "energy_keV": 10},
+           "target": [{"name": "Si", "thickness": "auto", "elements": [{"element": "Si"}]}],
+           "simulation": {"mode": "quick", "ions": 100},
+           "sweep": {"parameters": {"ion.energy_keV": [5, 10, 20]}}}
+    started, done = [], []
+    res = run_batch(src, tmp_path / "b", formats=["json"], on_run_start=lambda i, n, job: started.append((i, n)),
+                    on_run_done=lambda i, n, run: done.append(run["id"]))
+    assert started == [(1, 3), (2, 3), (3, 3)]
+    assert len(done) == 3 and (tmp_path / "b" / "batch_summary.csv").exists()
+
+    stop = threading.Event()
+    res = run_batch(src, tmp_path / "s", formats=["json"], stop_event=stop,
+                    on_run_done=lambda i, n, run: stop.set())
+    assert len(res.runs) == 1 and res.planned == 3

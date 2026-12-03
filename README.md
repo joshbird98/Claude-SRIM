@@ -5,10 +5,10 @@ multi-core reimplementation of the physics used by SRIM/TRIM, with a nicer inter
 batch runs with automatic reports, modern output formats and a command line that AI agents
 can drive.
 
-> Status: early development. The engine, command line, batch runs and HTML/Excel reports work.
-> Ranges, damage and stopping agree with SRIM-2013 to about 1% in most of 40 reference cases
-> (sputtering and some light-ion details differ; see [validation](docs/validation.md)). A desktop
-> GUI and a Windows installer are next; see the [plan](docs/plan.md).
+> Status: early development. The engine, desktop app, command line, batch runs and HTML/Excel
+> reports work. Ranges, damage and stopping agree with SRIM-2013 to about 1% in most of 40
+> reference cases (sputtering and some light-ion details differ; see
+> [validation](docs/validation.md)). A Windows installer is next; see the [plan](docs/plan.md).
 
 ## Quick start
 
@@ -22,7 +22,21 @@ strata batch sweep.toml                      # 8 runs, one combined report
 ```
 
 Results (HTML report, JSON summary, CSV profiles, Excel workbook with charts, SRIM-format text
-files) go to `b50_results/`; a batch adds `batch_report.html` and `batch_summary.xlsx`. The help guide is in [`docs/`](docs/index.md); build it with `mkdocs serve`.
+files) go to `b50_results/`; a batch adds `batch_report.html` and `batch_summary.xlsx`. The help
+guide is in [`docs/`](docs/index.md); build it with `mkdocs serve`.
+
+## Desktop app
+
+```bash
+pip install -e ".[gui]"
+strata-gui
+```
+
+Set up the ion and target layers (with a list of common materials), watch the results build up
+as the ions run, explore depth profiles and ion positions, run batches and plot stopping powers.
+See the [desktop app guide](docs/gui.md).
+
+![The STRATA desktop app](docs/images/gui-summary.png)
 
 ## What is here
 

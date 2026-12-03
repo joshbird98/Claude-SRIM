@@ -58,7 +58,59 @@ def default_threads() -> int:
     return max(1, os.cpu_count() or 1)
 
 
-def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
+class LiveTally:
+    """A view of a run while it is in progress, for live plots.
+
+    Pass one to :func:`run_prepared`; :meth:`snapshot` can then be called from any
+    thread. The arrays are read while workers write them, so a snapshot can be very
+    slightly inconsistent; that is fine for a preview, never for final results.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._tallies = []
+        self._scalars = []
+        self._ion_rec = None
+        self._completed = None
+        self.prep = None
+        self.done = 0
+        self.total = 0
+        self.threads = 0
+        self.t0 = 0.0
+
+    def _attach(self, prep, data, completed, total, threads):
+        with self._lock:
+            self.prep = prep
+            self._ion_rec = data.ion_rec
+            self._completed = completed
+            self.total = total
+            self.threads = threads
+            self.t0 = time.time()
+
+    def _register(self, tally, scal):
+        with self._lock:
+            self._tallies.append(tally)
+            self._scalars.append(scal)
+
+    def snapshot(self):
+        """A :class:`RunData` of the ions finished so far, or None before the first ions finish."""
+        with self._lock:
+            prep, tallies, scalars = self.prep, list(self._tallies), list(self._scalars)
+            rec, completed, done = self._ion_rec, self._completed, self.done
+        if prep is None or not tallies or done == 0:
+            return None
+        data = RunData(prep, 0, self.threads)
+        data.tally = sum(t.copy() for t in tallies)
+        data.scal = sum(c.copy() for c in scalars)
+        mask = completed.copy()
+        data.ion_rec = rec[mask].copy()
+        data.n_ions = int(mask.sum())
+        data.n_chunks = 2
+        data.elapsed_s = time.time() - self.t0
+        return data
+
+
+def run_prepared(prep: Prepared, progress=None, stop_event=None, live=None) -> RunData:
     global _compiled
     sim = prep.job.simulation
     n = sim.ions
@@ -87,6 +139,8 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
     completed = np.zeros(n, dtype=bool)
     t0 = time.time()
     sput_cap = max(1000, sim.max_sputter_records // threads)
+    if live is not None:
+        live._attach(prep, data, completed, n, threads)
 
     def worker():
         tally = np.zeros((prep.n_rows, nb))
@@ -97,6 +151,8 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
         tot_sq = np.zeros(prep.n_rows)
         scal_sq = np.zeros(prep.n_scalars)
         stack = np.zeros((sim.max_recoils, K.STACK_COLS))
+        if live is not None:
+            live._register(tally, scal)
         sput_buf = np.zeros((sput_cap, 8))
         sput_n = np.zeros(1, dtype=np.int64)
         n_chunks = 0
@@ -123,6 +179,8 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
             with idx_lock:
                 completed[i0:i1] = True
                 done[0] += m
+                if live is not None:
+                    live.done = done[0]
                 if progress is not None:
                     progress(done[0], n, time.time() - t0)
         return tally, tally_sq, scal, sput_buf[: sput_n[0]].copy(), n_chunks, tot_sq, scal_sq

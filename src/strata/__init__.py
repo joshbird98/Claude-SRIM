@@ -21,11 +21,14 @@ __version__ = "0.1.0"
 from .model import Element, Ion, Job, Layer, Output, Simulation  # noqa: E402
 
 
-def run(job, progress=None, stop_event=None):
+def run(job, progress=None, stop_event=None, live=None):
     """Run a simulation and return a :class:`strata.results.Results`.
 
     ``job`` may be a :class:`Job`, a dict, or a path to a TOML/JSON job file or a SRIM
-    ``TRIM.IN`` file. ``progress(done, total, elapsed_s)`` is called as ions finish.
+    ``TRIM.IN`` file. ``progress(done, total, elapsed_s)`` is called as ions finish;
+    setting ``stop_event`` (a ``threading.Event``) ends the run early with the ions
+    finished so far. ``live`` (a :class:`strata.core.runner.LiveTally`) gives access to
+    the partial results while the run is going, for live plots.
     """
     from .core.prepare import prepare
     from .core.runner import run_prepared
@@ -35,7 +38,7 @@ def run(job, progress=None, stop_event=None):
     if not isinstance(job, Job):
         job = load_job(job)
     prep = prepare(job)
-    data = run_prepared(prep, progress=progress, stop_event=stop_event)
+    data = run_prepared(prep, progress=progress, stop_event=stop_event, live=live)
     return Results(data)
 
 

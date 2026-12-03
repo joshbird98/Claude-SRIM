@@ -101,7 +101,14 @@ def _parse_sweep(raw) -> Optional[Sweep]:
 
 
 def read_batch_file(path) -> tuple:
-    """Return (job dict without the sweep, Sweep or None) for a .toml/.json/TRIM.IN file."""
+    """Return (job dict without the sweep, Sweep or None) for a .toml/.json/TRIM.IN file.
+
+    ``path`` may also be a dict in the same form as a batch file (a job with an optional
+    ``sweep`` entry).
+    """
+    if isinstance(path, dict):
+        data = copy.deepcopy(path)
+        return data, _parse_sweep(data.pop("sweep", None))
     p = Path(path)
     name = p.name.lower()
     if name.endswith(".toml"):
@@ -249,18 +256,15 @@ class BatchResult:
         self.runs = runs  # list of dicts
         self.params = params
         self.title = title
+        self.planned = len(runs)
 
     def summary(self) -> dict:
         return {"title": self.title, "output_directory": str(self.outdir.resolve()), "parameters": self.params,
                 "runs": [{k: v for k, v in r.items() if k != "profile"} for r in self.runs]}
 
 
-def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=None, fluence_cm2=None,
-              log=None, progress=None) -> BatchResult:
-    """Run every job of one or more batch files (or Job objects) and write the combined outputs."""
-    from . import run as run_job
-    from .output import write_outputs
-
+def plan_batch(sources) -> tuple:
+    """Expand batch sources into ([(params, Job), ...], [sweep names])."""
     if not isinstance(sources, (list, tuple)):
         sources = [sources]
     plan = []
@@ -273,11 +277,30 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
         if sweep and sweep.name:
             sweep_names.append(sweep.name)
         plan += expand(base, sweep)
+    return plan, sweep_names
+
+
+def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=None, fluence_cm2=None,
+              log=None, progress=None, stop_event=None, on_run_start=None, on_run_done=None,
+              live_factory=None) -> BatchResult:
+    """Run every job of one or more batch files (or Job objects, or batch dicts) and write the combined outputs.
+
+    ``stop_event`` (a ``threading.Event``) stops the batch: the run in progress is abandoned
+    and the summary covers the runs that finished. ``on_run_start(i, n, job)`` and
+    ``on_run_done(i, n, run)`` report each run; ``live_factory()`` may return a
+    :class:`strata.core.runner.LiveTally` for each run (for live plots).
+    """
+    from . import run as run_job
+    from .output import write_outputs
+
+    if not isinstance(sources, (list, tuple)):
+        sources = [sources]
+    plan, sweep_names = plan_batch(sources)
     if not plan:
         raise ValueError("nothing to run")
     first = sources[0]
     if outdir is None:
-        stem = Path(first).with_suffix("").name if not isinstance(first, Job) else "strata"
+        stem = Path(first).with_suffix("").name if isinstance(first, (str, Path)) else "strata"
         outdir = f"{stem}_batch"
     outdir = Path(outdir)
     (outdir / "runs").mkdir(parents=True, exist_ok=True)
@@ -302,9 +325,18 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
             job = job.model_copy(update={"simulation": job.simulation.model_copy(update=upd)})
         rid = run_id(i, p) if p else f"{i:03d}_{re.sub(r'[^A-Za-z0-9_.+-]+', '-', job.title)[:50]}"
         rdir = outdir / "runs" / rid
+        if stop_event is not None and stop_event.is_set():
+            break
         if log:
             log(f"[{i}/{len(plan)}] {job.title}  ({job.simulation.ions} ions)")
-        res = run_job(job, progress=progress)
+        if on_run_start:
+            on_run_start(i, len(plan), job)
+        res = run_job(job, progress=progress, stop_event=stop_event,
+                      live=live_factory() if live_factory else None)
+        if stop_event is not None and stop_event.is_set() and res.n_ions < job.simulation.ions:
+            if log:
+                log("        stopped; this run is not saved")
+            break
         fl = fluence_cm2 or job.output.fluence_cm2
         write_outputs(res, rdir, fmts, fl)
         met = _metrics(res, fl)
@@ -317,8 +349,12 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
         if log:
             rp = met["rp_nm"]
             log(f"        done in {res.elapsed_s:.1f} s" + (f"; Rp = {rp:,.4g} nm" if rp else ""))
+        if on_run_done:
+            on_run_done(i, len(plan), runs[-1])
     batch = BatchResult(outdir, runs, params, title)
-    write_batch_outputs(batch, time.time() - t_batch)
+    batch.planned = len(plan)
+    if runs:
+        write_batch_outputs(batch, time.time() - t_batch)
     return batch
 
 

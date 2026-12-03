@@ -374,6 +374,28 @@ def stopping(ion, target, density, emin, emax, points, model, as_json):
 
 
 @main.command()
+@click.argument("job", required=False, type=click.Path(exists=True, dir_okay=False))
+def gui(job):
+    """Open the STRATA desktop app, optionally with a job file.
+
+    Needs the GUI packages: pip install "strata-ions[gui]" (or, in the STRATA
+    folder, pip install -e ".[gui]"). The 'strata-gui' command does the same
+    without a console window.
+    """
+    try:
+        import PySide6  # noqa: F401
+        import pyqtgraph  # noqa: F401
+    except ImportError:
+        _err('The desktop app needs PySide6 and pyqtgraph. Install them with:\n'
+             '  pip install PySide6 pyqtgraph\n'
+             'or, in the STRATA folder:  pip install -e ".[gui]"')
+        sys.exit(1)
+    from .gui import main as gui_main
+
+    sys.exit(gui_main(["strata-gui"] + ([job] if job else [])))
+
+
+@main.command()
 @click.option("--json", "as_json", is_flag=True)
 def info(as_json):
     """Show version, CPU and library information."""

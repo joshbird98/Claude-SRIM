@@ -1,0 +1,152 @@
+"""Colours and styles for the STRATA desktop app, in light and dark versions.
+
+The chart colours are the same validated palette as the HTML reports: categorical hues
+in a fixed order for identity, a one-hue light-to-dark ramp for ordered sweeps, and
+text that always uses the text colours (never a series colour).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PySide6.QtGui import QColor, QPalette
+
+
+@dataclass(frozen=True)
+class Theme:
+    name: str
+    window: str
+    surface: str  # cards, tables and chart backgrounds (the validated chart surface)
+    surface_alt: str
+    text: str
+    text2: str
+    grid: str
+    axis: str
+    border: str
+    accent: str
+    accent_text: str
+    selection: str
+    warning: str
+    critical: str
+    good: str
+    wash: str
+    cat: tuple
+    ord_lo: str
+    ord_hi: str
+
+    @property
+    def dark(self) -> bool:
+        return self.name == "dark"
+
+    def cat_color(self, i: int) -> str:
+        # fixed order; a ninth series never gets a generated hue (callers fold or facet)
+        return self.cat[i % len(self.cat)]
+
+    def ord_color(self, t: float) -> str:
+        """Ordinal ramp, t from 0 (first value) to 1 (last value)."""
+        t = min(max(t, 0.0), 1.0)
+        a, b = QColor(self.ord_lo), QColor(self.ord_hi)
+        mix = [round(x + (y - x) * t) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3])]
+        return QColor(*mix).name()
+
+
+LIGHT = Theme(
+    name="light", window="#f3f3f3", surface="#ffffff", surface_alt="#f7f7f7", text="#191919", text2="#666666",
+    grid="#e7e7e7", axis="#c2c2c2", border="#d9d9d9", accent="#257de0", accent_text="#ffffff", selection="#d3e5fa",
+    warning="#c98a00", critical="#d03b3b", good="#008a17", wash="#eef5fd",
+    cat=("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"),
+    ord_lo="#84b9f3", ord_hi="#0f4a96",
+)
+
+DARK = Theme(
+    name="dark", window="#111111", surface="#191919", surface_alt="#202020", text="#efefef", text2="#9c9c9c",
+    grid="#303030", axis="#474747", border="#333333", accent="#338ced", accent_text="#ffffff", selection="#1d3f66",
+    warning="#fbb315", critical="#eb6263", good="#0aac23", wash="#16263a",
+    cat=("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"),
+    ord_lo="#1757ac", ord_hi="#9dc8f7",
+)
+
+
+def system_prefers_dark(app) -> bool:
+    try:
+        from PySide6.QtCore import Qt
+
+        return app.styleHints().colorScheme() == Qt.ColorScheme.Dark
+    except Exception:  # Qt older than 6.5
+        return app.palette().color(QPalette.ColorRole.Window).lightness() < 128
+
+
+def palette(t: Theme) -> QPalette:
+    p = QPalette()
+    R, G = QPalette.ColorRole, QPalette.ColorGroup
+    c = QColor
+    for group in (G.Active, G.Inactive):
+        p.setColor(group, R.Window, c(t.window))
+        p.setColor(group, R.WindowText, c(t.text))
+        p.setColor(group, R.Base, c(t.surface if not t.dark else "#222222"))
+        p.setColor(group, R.AlternateBase, c(t.surface_alt))
+        p.setColor(group, R.ToolTipBase, c(t.surface))
+        p.setColor(group, R.ToolTipText, c(t.text))
+        p.setColor(group, R.PlaceholderText, c(t.text2))
+        p.setColor(group, R.Text, c(t.text))
+        p.setColor(group, R.Button, c(t.surface if not t.dark else "#262626"))
+        p.setColor(group, R.ButtonText, c(t.text))
+        p.setColor(group, R.BrightText, c(t.critical))
+        p.setColor(group, R.Highlight, c(t.accent))
+        p.setColor(group, R.HighlightedText, c(t.accent_text))
+        p.setColor(group, R.Link, c(t.accent))
+        p.setColor(group, R.Light, c(t.surface).lighter(115))
+        p.setColor(group, R.Midlight, c(t.border).lighter(110))
+        p.setColor(group, R.Mid, c(t.border))
+        p.setColor(group, R.Dark, c(t.axis))
+        p.setColor(group, R.Shadow, c("#000000"))
+    dim = c(t.text2)
+    dim.setAlpha(150)
+    for role in (R.WindowText, R.Text, R.ButtonText, R.PlaceholderText):
+        p.setColor(G.Disabled, role, dim)
+    p.setColor(G.Disabled, R.Base, c(t.surface_alt))
+    p.setColor(G.Disabled, R.Button, c(t.surface_alt))
+    p.setColor(G.Disabled, R.Window, c(t.window))
+    p.setColor(G.Disabled, R.Highlight, c(t.axis))
+    return p
+
+
+def stylesheet(t: Theme) -> str:
+    return f"""
+QMainWindow, QDialog {{ background: {t.window}; }}
+QScrollArea#SetupScroll, QScrollArea#SetupScroll > QWidget > QWidget {{ background: {t.window}; }}
+QGroupBox {{ font-weight: 600; border: 1px solid {t.border}; border-radius: 8px; margin-top: 16px;
+  padding: 12px 8px 8px 8px; background: {t.surface}; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 10px; padding: 0 4px;
+  color: {t.text}; }}
+QFrame#Tile {{ background: {t.surface}; border: 1px solid {t.border}; border-radius: 8px; }}
+QLabel#TileLabel, QLabel#Muted, QLabel#ChartSub {{ color: {t.text2}; }}
+QLabel#TileValue {{ font-size: 15pt; font-weight: 600; }}
+QLabel#TileNote {{ color: {t.text2}; font-size: 8pt; }}
+QLabel#ChartTitle {{ font-weight: 600; }}
+QLabel#Error {{ color: {t.critical}; }}
+QLabel#Warn {{ border-left: 3px solid {t.warning}; padding: 2px 8px; }}
+QLabel#Heading {{ font-size: 12pt; font-weight: 600; }}
+QToolBar {{ border: none; spacing: 2px; padding: 3px 6px; background: {t.window}; }}
+QToolBar QToolButton {{ padding: 4px 8px; border-radius: 6px; }}
+QToolBar QToolButton:hover {{ background: {t.surface}; }}
+QToolButton#RunButton {{ background: {t.accent}; color: {t.accent_text}; font-weight: 600; padding: 4px 14px; }}
+QToolButton#RunButton:hover {{ background: {QColor(t.accent).darker(110).name()}; }}
+QToolButton#RunButton:disabled {{ background: {t.grid}; color: {t.text2}; }}
+QTabWidget::pane {{ border: 1px solid {t.border}; border-radius: 6px; top: -1px; background: {t.surface}; }}
+QTabBar::tab {{ padding: 6px 14px; border: 1px solid transparent; border-bottom: none; color: {t.text2};
+  border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; }}
+QTabBar::tab:selected {{ background: {t.surface}; color: {t.text}; border-color: {t.border}; }}
+QTabBar::tab:hover:!selected {{ color: {t.text}; }}
+QTableView {{ gridline-color: {t.grid}; selection-background-color: {t.selection}; selection-color: {t.text};
+  alternate-background-color: {t.surface_alt}; border: 1px solid {t.border}; border-radius: 4px; }}
+QHeaderView::section {{ background: {t.surface_alt}; color: {t.text2}; border: none;
+  border-bottom: 1px solid {t.border}; border-right: 1px solid {t.grid}; padding: 4px 6px; font-weight: 600; }}
+QProgressBar {{ border: 1px solid {t.border}; border-radius: 4px; background: {t.surface_alt}; text-align: center;
+  max-height: 14px; min-width: 160px; color: {t.text}; }}
+QProgressBar::chunk {{ background: {t.accent}; border-radius: 3px; }}
+QPlainTextEdit#Log {{ font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 9pt; }}
+QToolButton#SectionHeader {{ border: none; font-weight: 600; padding: 2px 0; text-align: left; }}
+QStatusBar {{ background: {t.window}; }}
+QToolButton::menu-indicator {{ image: none; width: 0px; }}
+"""

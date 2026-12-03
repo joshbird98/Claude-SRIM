@@ -9,13 +9,16 @@ TRIM's free-flight-path transport), but:
 - uses **every CPU core**, with results that do not depend on how many cores you use;
 - reads and writes SRIM's own files (`TRIM.IN`, `RANGE.txt`, `VACANCY.txt` ...) *and* modern
   formats (CSV, JSON, Excel with charts, HDF5);
+- has a **desktop app** with live plots, a layer editor with common materials, batch runs and
+  a stopping-power calculator (see [Desktop app](gui.md));
 - has a **command line** and a **Python API** designed to be driven by scripts and AI agents;
+- runs **batches** (parameter sweeps) with automatic HTML reports and Excel summaries;
 - comes with a growing **validation suite** against SRIM-2013.
 
 !!! note "Status"
-    STRATA is in early development. Ranges and quick (Kinchin-Pease) damage are working and
-    validated; full-cascade damage and sputtering are being calibrated against SRIM reference
-    runs. See [Validation](validation.md).
+    STRATA is in early development. Ranges, damage and stopping agree with SRIM-2013 to about 1%
+    in most of 40 reference cases; sputtering yields and some light-ion details still differ.
+    See [Validation](validation.md).
 
 ## Thirty-second tour
 

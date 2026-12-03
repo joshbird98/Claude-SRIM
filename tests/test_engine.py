@@ -148,3 +148,27 @@ def test_read_srim_tolerates_doubled_carriage_returns(tmp_path):
     d.mkdir()
     (d / "TDATA.sav").write_bytes(b"Lowest E,  Ed(min)  (eV)\r\r\n 1             15 \r\r\n")
     assert read_srim_folder(tmp_path).lowest_energy_eV == 1.0
+
+
+def test_live_tally_snapshots_match_the_final_result():
+    import threading
+
+    import strata
+    from strata.core.runner import LiveTally
+    from strata.results import Results
+
+    job = strata.Job(ion=strata.Ion(species="B", energy_keV=20),
+                     target=[strata.Layer(name="Si", thickness="300 nm", elements=[strata.Element(element="Si")])],
+                     simulation=strata.Simulation(mode="full", ions=600, threads=2))
+    live = LiveTally()
+    assert live.snapshot() is None
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("res", strata.run(job, live=live)))
+    t.start()
+    t.join()
+    snap = live.snapshot()
+    final = out["res"]
+    assert snap.n_ions == final.n_ions == 600
+    r = Results(snap)
+    assert abs(r.range_stats["projected"]["mean"] - final.range_stats["projected"]["mean"]) < 1e-9
+    assert abs(r.damage()["vacancies_per_ion"] - final.damage()["vacancies_per_ion"]) < 1e-9
