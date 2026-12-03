@@ -28,6 +28,7 @@ nav:
   - Getting started: getting-started.md
   - Job files: job-files.md
   - Command line: cli.md
+  - Batch runs and reports: batch.md
   - Output files: outputs.md
   - Physics: physics.md
   - Validation: validation.md

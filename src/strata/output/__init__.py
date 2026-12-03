@@ -30,4 +30,9 @@ def write_outputs(res, outdir, formats=("srim", "csv", "json"), fluence_cm2=None
 
     save_job(res.job, out / "job.toml")
     written.append("job.toml")
+    if "report" in formats:
+        from ..report import write_run_report
+
+        write_run_report(res, out / "report.html", fluence_cm2, files=written)
+        written.append("report.html")
     return written

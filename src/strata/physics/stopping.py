@@ -216,3 +216,19 @@ def straggling_omega2(Z1, M1, Z2s, fractions, atomic_density_A3, E_eV, model="sr
             term = term + yang
         total += bohr * np.maximum(term, 0.0)
     return total if np.ndim(E_eV) else total[0]
+
+
+def csda_path_A(Z1: int, M1: float, E_keV: float, Z2s, M2s, fractions, density_g_cm3: float, model: str = "srim13") -> float:
+    """Path length [Angstrom] an ion travels while slowing down from E_keV (continuous slowing down).
+
+    Uses electronic plus ZBL nuclear stopping; the projected range is shorter, so twice
+    this value is a safe target thickness.
+    """
+    fr = np.asarray(fractions, dtype=np.float64)
+    fr = fr / fr.sum()
+    m_avg = float(np.dot(fr, np.asarray(M2s, dtype=np.float64)))
+    N = density_g_cm3 * 0.60221408 / m_avg  # atoms/A^3
+    Eg = np.geomspace(10.0, max(E_keV * 1000.0, 20.0), 300)
+    se = stopping_power(Z1, M1, list(Z2s), fr, N, Eg, model)
+    sn = sum(f * nuclear_xs(Z1, M1, z, m, Eg) * SE_XS_TO_EV_A2 * N for f, z, m in zip(fr, Z2s, M2s))
+    return float(np.trapezoid(1.0 / (se + sn), Eg))

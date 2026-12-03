@@ -52,6 +52,8 @@ def main():
       strata new -i B -e 50 -t Si --thickness "600 nm" -o b50.toml
       strata run b50.toml
       strata run TRIM.IN --ions 50000 --out results/
+      strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml
+      strata batch sweep.toml
     """
 
 
@@ -62,7 +64,7 @@ def main():
 @click.option("-s", "--seed", type=int, help="Random seed")
 @click.option("-m", "--mode", type=click.Choice(["ions-only", "quick", "full", "monolayer"]))
 @click.option("-o", "--out", "outdir", type=click.Path(file_okay=False), help="Output folder")
-@click.option("-f", "--format", "formats", help="Comma list: srim,csv,json,xlsx,hdf5")
+@click.option("-f", "--format", "formats", help="Comma list: srim,csv,json,xlsx,hdf5,report")
 @click.option("--fluence", type=float, help="Fluence [ions/cm2] for concentration and dpa profiles")
 @click.option("--json", "as_json", is_flag=True, help="Print the result summary as JSON on stdout")
 @click.option("-q", "--quiet", is_flag=True, help="No progress output")
@@ -117,6 +119,47 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, as_json, quiet
     click.echo(f"\nResults written to {s['output_directory']}")
 
 
+@main.command()
+@click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("-o", "--out", "outdir", type=click.Path(file_okay=False), help="Batch output folder")
+@click.option("-n", "--ions", type=int, help="Ions per run (overrides the job files)")
+@click.option("-j", "--threads", type=int, help="Threads per run (default: all cores)")
+@click.option("-s", "--seed", type=int, help="Random seed for every run")
+@click.option("-f", "--format", "formats", help="Per-run outputs, comma list (default: json,csv,srim,report)")
+@click.option("--fluence", type=float, help="Fluence [ions/cm2] for concentration and dpa")
+@click.option("--json", "as_json", is_flag=True, help="Print the batch summary as JSON on stdout")
+@click.option("-q", "--quiet", is_flag=True, help="No progress output")
+def batch(files, outdir, ions, threads, seed, formats, fluence, as_json, quiet):
+    """Run a parameter sweep or a list of jobs, with a combined summary and report.
+
+    \b
+    A sweep is a job file with a [sweep] table, e.g.
+      [sweep]
+      "ion.energy_keV" = [10, 20, 50, 100]
+      "ion.species" = ["B", "P"]
+    Several job or TRIM.IN files can also be given; each becomes a run.
+    """
+    from .batch import run_batch
+
+    fmts = [f.strip() for f in formats.split(",")] if formats else None
+    log = None if (quiet or as_json) else _err
+    t0 = time.time()
+    try:
+        res = run_batch(list(files), outdir, ions=ions, threads=threads, seed=seed, formats=fmts,
+                        fluence_cm2=fluence, log=log)
+    except Exception as exc:
+        _err(f"Batch failed: {exc}")
+        sys.exit(1)
+    s = res.summary()
+    if as_json:
+        click.echo(json.dumps(s, indent=2))
+        return
+    if not quiet:
+        _err(f"Batch of {len(res.runs)} runs finished in {time.time() - t0:.1f} s")
+    click.echo(f"Report: {Path(s['output_directory']) / 'batch_report.html'}")
+    click.echo(f"Summary table: {Path(s['output_directory']) / 'batch_summary.xlsx'}")
+
+
 def _print_summary(s):
     def nm(v):
         return f"{v / 10:,.2f} nm" if v is not None else "-"
@@ -139,8 +182,8 @@ def _print_summary(s):
 
 
 @main.command()
-@click.option("-i", "--ion", "ion", required=True, help="Ion, e.g. B, Si-28, 28Si")
-@click.option("-e", "--energy", "energy", type=float, required=True, help="Energy [keV]")
+@click.option("-i", "--ion", "ion", required=True, help="Ion, e.g. B, Si-28, 28Si; a comma list makes a sweep")
+@click.option("-e", "--energy", "energy", required=True, help="Energy [keV]; a comma list (10,20,50) makes a sweep")
 @click.option("-a", "--angle", type=float, default=0.0, show_default=True, help="Angle from normal [deg]")
 @click.option("-t", "--target", "targets", multiple=True, required=True,
               help="Layer as FORMULA or FORMULA:THICKNESS:DENSITY, e.g. Si, 'SiO2:50nm:2.32'. Repeat for more layers.")
@@ -149,10 +192,19 @@ def _print_summary(s):
 @click.option("-n", "--ions", type=int, default=10000, show_default=True)
 @click.option("-o", "--out", "out", type=click.Path(dir_okay=False), help="Write the job file here (.toml/.json)")
 def new(ion, energy, angle, targets, thickness, mode, ions, out):
-    """Create a job file from a few options (prints it if -o is not given)."""
+    """Create a job file from a few options (prints it if -o is not given).
+
+    Comma lists of ions or energies create a sweep file for 'strata batch', e.g.
+    strata new -i B,P,As -e 10,20,50,100 -t Si -o sweep.toml
+    """
     from .io import _to_toml, save_job
     from .model import Element, Ion, Job, Layer, Simulation
 
+    ion_list = [x.strip() for x in ion.split(",") if x.strip()]
+    try:
+        e_list = [float(x) for x in str(energy).split(",") if x.strip()]
+    except ValueError:
+        raise click.BadParameter(f"cannot read energies '{energy}'")
     layers = []
     for spec in targets:
         parts = spec.split(":")
@@ -161,16 +213,45 @@ def new(ion, energy, angle, targets, thickness, mode, ions, out):
         thick = parts[1] if len(parts) > 1 and parts[1] else thickness
         dens = float(parts[2]) if len(parts) > 2 and parts[2] else None
         if thick is None:
-            thick = _auto_thickness(ion, energy, comp, dens)
+            if len(ion_list) > 1 or len(e_list) > 1:
+                thick = "auto" if spec == targets[-1] else _auto_thickness(ion_list[0], max(e_list), comp, dens)
+            else:
+                thick = _auto_thickness(ion_list[0], e_list[0], comp, dens)
         layers.append(Layer(name=formula, thickness=thick, density=dens,
                             elements=[Element(element=k, fraction=v) for k, v in comp.items()]))
-    job = Job(ion=Ion(species=ion, energy_keV=energy, angle_deg=angle), target=layers,
+    job = Job(ion=Ion(species=ion_list[0], energy_keV=e_list[0], angle_deg=angle), target=layers,
               simulation=Simulation(mode=mode, ions=ions))
+    sweep = {}
+    if len(e_list) > 1:
+        sweep["ion.energy_keV"] = [int(e) if e.is_integer() else e for e in e_list]
+    if len(ion_list) > 1:
+        sweep["ion.species"] = ion_list
+    if sweep:
+        data = job.model_dump(mode="json", exclude_none=True)
+        data.pop("title", None)
+        for L, spec in zip(data["target"], targets):
+            parts = spec.split(":")
+            if not (len(parts) > 1 and parts[1]) and thickness is None and spec == targets[-1]:
+                L["thickness"] = "auto"  # sized for each run of the sweep
+        text = _to_toml(data) + "[sweep]\n" + "".join(f"{json.dumps(k)} = {json.dumps(v)}\n" for k, v in sweep.items())
+        if out:
+            Path(out).write_text(text)
+            _err(f"Wrote {out} ({_n_runs(sweep)} runs); run it with: strata batch {out}")
+        else:
+            click.echo(text)
+        return
     if out:
         save_job(job, out)
         _err(f"Wrote {out}")
     else:
         click.echo(_to_toml(job.model_dump(mode="json", exclude_none=True)))
+
+
+def _n_runs(sweep):
+    n = 1
+    for v in sweep.values():
+        n *= len(v)
+    return n
 
 
 def parse_formula(formula: str) -> dict:
@@ -186,26 +267,21 @@ def parse_formula(formula: str) -> dict:
 
 
 def _auto_thickness(ion, energy_keV, comp, density):
-    """A target thick enough to stop the ion: ~2x the CSDA path length."""
-    import numpy as np
+    """A target thick enough to stop the ion: 3x the CSDA path length."""
+    return f"{max(3.0 * _path_A(ion, energy_keV, comp, density) / 10.0, 5.0):.4g} nm"
 
+
+def _path_A(ion, energy_keV, comp, density):
+    """CSDA path length [Angstrom] of the ion in the given composition."""
     from . import elements as E
-    from .physics import stopping
+    from .physics.stopping import csda_path_A
 
     el, m1 = E.parse_species(ion)
     z2s = [E.get(k).Z for k in comp]
     m2s = [E.get(k).natural_mass for k in comp]
-    fr = np.array(list(comp.values()), float)
-    fr /= fr.sum()
     if density is None:
         density = E.get(list(comp)[0]).density
-    m_avg = float(np.dot(fr, m2s))
-    N = density * 0.60221408 / m_avg
-    Eg = np.geomspace(10.0, energy_keV * 1000.0, 300)
-    se = stopping.stopping_power(el.Z, m1, z2s, fr, N, Eg)
-    sn = sum(f * stopping.nuclear_xs(el.Z, m1, z, m, Eg) * 10 * N for f, z, m in zip(fr, z2s, m2s))
-    path = float(np.trapezoid(1.0 / (se + sn), Eg))
-    return f"{max(2.0 * path / 10.0, 5.0):.4g} nm"
+    return csda_path_A(el.Z, m1, energy_keV, z2s, m2s, list(comp.values()), density)
 
 
 @main.command()
@@ -231,8 +307,14 @@ def convert(src, out):
 
 
 @main.command()
-def schema():
+@click.option("--batch", "batch_schema", is_flag=True, help="Schema of a batch file (a job with a [sweep] table)")
+def schema(batch_schema):
     """Print the JSON Schema of a STRATA job (for editors, scripts and AI agents)."""
+    if batch_schema:
+        from .batch import BatchJob
+
+        click.echo(json.dumps(BatchJob.model_json_schema(), indent=2))
+        return
     from .model import Job
 
     click.echo(json.dumps(Job.model_json_schema(), indent=2))

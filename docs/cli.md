@@ -17,7 +17,7 @@ strata run JOB [options]
 | `-s, --seed N` | Random seed |
 | `-m, --mode MODE` | `quick`, `full`, `monolayer`, `ions-only` |
 | `-o, --out DIR` | Output folder |
-| `-f, --format LIST` | e.g. `srim,csv,json,xlsx,hdf5` |
+| `-f, --format LIST` | Any of `srim,csv,json,xlsx,hdf5,report` (default: all but `hdf5`) |
 | `--fluence F` | Fluence (ions/cm2): adds concentration and dpa |
 | `--json` | Print the full summary as JSON on stdout |
 | `-q, --quiet` | No progress messages |
@@ -29,7 +29,23 @@ Create a job file without writing TOML by hand:
 ```bash
 strata new -i N -e 10 -t "C:100nm:3.515" -n 50000 -o nv.toml
 strata new -i As -e 150 -t "SiO2:50nm:2.32" -t "Si3N4:50nm:3.44" -t Si -o stack.toml
+strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml      # comma lists make a sweep file
 ```
+
+Without a thickness the target is made thick enough to stop the ion; in a sweep the last
+layer gets `thickness = "auto"` so it is sized for each run.
+
+## `strata batch`
+
+Runs a sweep file or several job files and writes a combined report and spreadsheet:
+
+```bash
+strata batch sweep.toml
+strata batch a.toml b.toml TRIM.IN -o comparison
+```
+
+Options: `-o/--out`, `-n/--ions`, `-j/--threads`, `-s/--seed`, `-f/--format`, `--fluence`,
+`--json`, `-q/--quiet`. See [Batch runs and reports](batch.md).
 
 ## `strata convert`
 
@@ -49,7 +65,8 @@ strata stopping He SiO2 --density 2.32 --json
 
 ## `strata schema`
 
-Prints the JSON Schema of a job, for editors, validation and AI agents.
+Prints the JSON Schema of a job, for editors, validation and AI agents. `strata schema --batch`
+prints the schema of a batch file (a job with a `[sweep]` table).
 
 ## `strata info`
 

@@ -39,4 +39,15 @@ def run(job, progress=None, stop_event=None):
     return Results(data)
 
 
-__all__ = ["Element", "Ion", "Job", "Layer", "Output", "Simulation", "run", "__version__"]
+def run_batch(sources, outdir=None, **kw):
+    """Run a batch: one or more job files with optional ``[sweep]`` tables (or Job objects).
+
+    Writes each run to ``<outdir>/runs/<id>/`` plus ``batch_summary.csv/.xlsx/.json`` and
+    ``batch_report.html``; returns a :class:`strata.batch.BatchResult`.
+    """
+    from .batch import run_batch as _rb
+
+    return _rb(sources, outdir, **kw)
+
+
+__all__ = ["Element", "Ion", "Job", "Layer", "Output", "Simulation", "run", "run_batch", "__version__"]

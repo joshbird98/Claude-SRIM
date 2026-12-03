@@ -17,12 +17,16 @@ def load_job(source) -> Job:
     path = Path(source)
     text = path.read_bytes()
     name = path.name.lower()
-    if name.endswith(".toml"):
-        import tomllib
+    if name.endswith(".toml") or name.endswith(".json"):
+        if name.endswith(".toml"):
+            import tomllib
 
-        return Job.model_validate(tomllib.loads(text.decode("utf-8")))
-    if name.endswith(".json"):
-        return Job.model_validate(json.loads(text.decode("utf-8")))
+            data = tomllib.loads(text.decode("utf-8"))
+        else:
+            data = json.loads(text.decode("utf-8"))
+        if isinstance(data, dict) and "sweep" in data:
+            raise ValueError(f"'{path.name}' defines a [sweep]; run it with 'strata batch {path.name}'")
+        return Job.model_validate(data)
     if name.endswith(".in") or b"TRIM Calculations" in text[:200]:
         from .trimin import read_trim_in
 

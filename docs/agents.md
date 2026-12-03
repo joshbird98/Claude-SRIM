@@ -33,14 +33,18 @@ s = res.summary()
 ions = res.profile("ions")             # .values, .error, .unit
 ```
 
-## Sweeps
+## Sweeps and batches
 
-Until the batch engine arrives (phase 3), a parameter sweep is a short loop:
+A sweep is a job file with a `[sweep]` table (`strata schema --batch` gives its schema).
+`strata batch FILE --json -q` runs it and prints one JSON document: the swept parameters and,
+for every run, its parameters, `metrics` (`rp_nm`, `drp_nm`, `lat_nm`, `vac`, `sputter`,
+`back_pct`, `trans_pct`, and with a fluence `peak_conc`, `peak_dpa`), ion count, run time and
+output folder.
 
-```python
-import strata
-base = strata.io.load_job("p80.toml")
-for e in [20, 40, 80, 160]:
-    job = base.model_copy(update={"ion": base.ion.model_copy(update={"energy_keV": e})})
-    print(e, strata.run(job).summary()["projected_range_A"])
+```bash
+strata new -i B,P -e 10,20,50,100 -t Si -n 20000 -o sweep.toml
+strata batch sweep.toml --json -q -f json,csv > sweep.json
 ```
+
+From Python: `strata.run_batch("sweep.toml", "out")` returns the same data
+(`batch.runs`).

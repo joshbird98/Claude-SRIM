@@ -5,9 +5,10 @@ multi-core reimplementation of the physics used by SRIM/TRIM, with a nicer inter
 batch runs with automatic reports, modern output formats and a command line that AI agents
 can drive.
 
-> Status: early development. The physics engine and command line work; ranges and quick
-> (Kinchin-Pease) damage are validated against SRIM-2013, while full cascades and sputtering
-> are being calibrated. See [validation](docs/validation.md) and the [plan](docs/plan.md).
+> Status: early development. The engine, command line, batch runs and HTML/Excel reports work.
+> Ranges, damage and stopping agree with SRIM-2013 to about 1% in most of 40 reference cases
+> (sputtering and some light-ion details differ; see [validation](docs/validation.md)). A desktop
+> GUI and a Windows installer are next; see the [plan](docs/plan.md).
 
 ## Quick start
 
@@ -16,10 +17,12 @@ pip install -e ".[all]"
 strata new -i B -e 50 -t Si -o b50.toml      # describe a job
 strata run b50.toml --fluence 1e15           # run on all cores
 strata run TRIM.IN                           # or run an existing SRIM input
+strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml
+strata batch sweep.toml                      # 8 runs, one combined report
 ```
 
-Results (JSON summary, CSV profiles, Excel workbook with charts, SRIM-format text files) go to
-`b50_results/`. The help guide is in [`docs/`](docs/index.md); build it with `mkdocs serve`.
+Results (HTML report, JSON summary, CSV profiles, Excel workbook with charts, SRIM-format text
+files) go to `b50_results/`; a batch adds `batch_report.html` and `batch_summary.xlsx`. The help guide is in [`docs/`](docs/index.md); build it with `mkdocs serve`.
 
 ## What is here
 

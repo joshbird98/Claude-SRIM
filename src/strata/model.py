@@ -74,7 +74,10 @@ class Layer(_Base):
     """A target layer. Layers are stacked from the surface downwards."""
 
     name: str = ""
-    thickness: Union[float, str] = Field(description="Thickness: number in Angstrom or e.g. '200 nm'")
+    thickness: Union[float, str] = Field(
+        description="Thickness: number in Angstrom, e.g. '200 nm', or 'auto' (last layer only: thick enough "
+        "to stop the ion)"
+    )
     density: Optional[float] = Field(None, gt=0, description="Mass density [g/cm3]")
     elements: List[Element]
     phase: Literal["solid", "gas"] = "solid"
@@ -92,9 +95,13 @@ class Layer(_Base):
     def thickness_A(self) -> float:
         return parse_length_A(self.thickness)
 
+    @property
+    def is_auto(self) -> bool:
+        return isinstance(self.thickness, str) and self.thickness.strip().lower() == "auto"
+
     @model_validator(mode="after")
     def _check(self):
-        if self.thickness_A <= 0:
+        if not self.is_auto and self.thickness_A <= 0:
             raise ValueError("layer thickness must be positive")
         if self.density is None:
             if len(self.elements) == 1:
@@ -183,7 +190,7 @@ class Simulation(_Base):
 
 class Output(_Base):
     directory: Optional[str] = None
-    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5"]] = ["srim", "csv", "json", "xlsx"]
+    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5", "report"]] = ["srim", "csv", "json", "xlsx", "report"]
     fluence_cm2: Optional[float] = Field(
         None, gt=0, description="Ion fluence [ions/cm2]; adds concentration and dpa profiles"
     )
@@ -202,6 +209,24 @@ class Job(_Base):
         if isinstance(v, dict) and "layers" in v:
             return v["layers"]
         return v
+
+    @model_validator(mode="after")
+    def _auto_thickness(self):
+        for i, layer in enumerate(self.target):
+            if not layer.is_auto:
+                continue
+            if i != len(self.target) - 1:
+                raise ValueError("only the last layer can have thickness 'auto'")
+            from .physics.stopping import csda_path_A
+
+            ion = self.ion.resolved()
+            els = [e.resolved() for e in layer.elements]
+            path = csda_path_A(ion["Z"], ion["mass"], self.ion.energy_keV, [e["Z"] for e in els],
+                               [e["mass"] for e in els], [e["fraction"] for e in els], layer.density)
+            before = sum(L.thickness_A for L in self.target[:-1])
+            t_A = max(3.0 * path - before, 0.5 * path, 50.0)  # range tails can reach well past 2x
+            layer.thickness = f"{t_A / 10.0:.4g} nm"
+        return self
 
     @model_validator(mode="after")
     def _title(self):

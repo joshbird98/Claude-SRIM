@@ -59,7 +59,7 @@ Layers are listed from the surface downwards.
 | Key | Meaning | Default |
 |---|---|---|
 | `name` | Label | formula |
-| `thickness` | Number in Angstrom, or a string with units (`"200 nm"`, `"2 um"`) | required |
+| `thickness` | Number in Angstrom, a string with units (`"200 nm"`, `"2 um"`), or `"auto"` for the last layer (about three times the ion's slowing-down path) | required |
 | `density` | g/cm3 | SRIM default for pure elements; required for compounds |
 | `elements` | List of `{element, fraction, mass, Ed, El, Es}` | required |
 | `compound_correction` | Multiplier on Bragg's-rule electronic stopping | 1 |

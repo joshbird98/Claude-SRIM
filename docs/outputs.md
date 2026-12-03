@@ -12,6 +12,7 @@ Every run writes into its output folder:
 | `results.h5` | HDF5 archive with all of the above (optional) |
 | `srim/` | SRIM-format text files (below) |
 | `job.toml` | The exact job that produced these results; re-running it reproduces them |
+| `report.html` | Self-contained report with the key numbers, depth profiles, energy partition, target and settings ([more](batch.md#the-single-run-report)) |
 
 ## Profile units
 
@@ -39,3 +40,8 @@ pysrim read them.
 Each profile comes with a one-standard-error column, estimated from the spread between
 independent batches of ions. The projected range in the summary has its standard error too
 (`projected_range_sem_A`). SRIM does not report uncertainties.
+
+## Batch outputs
+
+`strata batch` adds `batch_report.html`, `batch_summary.xlsx`, `batch_summary.csv` and
+`batch_summary.json`, with one folder per run under `runs/`. See [Batch runs and reports](batch.md).
