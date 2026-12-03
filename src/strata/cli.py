@@ -151,7 +151,7 @@ def _print_summary(s):
 def new(ion, energy, angle, targets, thickness, mode, ions, out):
     """Create a job file from a few options (prints it if -o is not given)."""
     from .io import _to_toml, save_job
-    from .model import Element, Ion, Job, Layer, Simulation, parse_length_A
+    from .model import Element, Ion, Job, Layer, Simulation
 
     layers = []
     for spec in targets:

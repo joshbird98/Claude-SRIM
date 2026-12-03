@@ -131,12 +131,47 @@ class Simulation(_Base):
     seed: int = Field(1, ge=0)
     threads: int = Field(0, ge=0, description="0 = use all cores")
     flight_path: Literal["srim", "trim85", "poisson", "monolayer"] = "srim"
-    tmin_eV: float = Field(0.2, gt=0, description="Minimum energy transfer setting the free flight path")
-    straggling: Literal["none", "bohr", "chu", "yang"] = "chu"
+    tmin_eV: float = Field(
+        1.0, gt=0,
+        description="Minimum energy transfer that sets the free flight path of fast particles (TRIM-85 "
+        "algorithm). 1 eV gives the best overall agreement with SRIM-2013 for light and heavy ions",
+    )
+    straggling: Literal["srim", "none", "bohr", "chu", "yang"] = Field(
+        "srim",
+        description="Electronic energy-loss straggling model. 'srim' (default) reproduces SRIM-2013: Bohr "
+        "straggling scaled by the effective charge, sampled as a Gaussian clipped to [0, 2 x mean]. "
+        "'bohr', 'chu' and 'yang' are sampled without clipping (Gamma distribution when broad)",
+    )
     stopping: Literal["srim13", "srim96"] = "srim13"
     ion_final_energy_eV: float = Field(1.0, gt=0)
     recoil_final_energy_eV: Optional[float] = Field(
-        None, description="Energy below which recoils stop; default 1 eV"
+        None,
+        description="Energy below which recoils stop. Default: 1 eV (cascade_model 'srim') "
+        "or each atom's Ed (cascade_model 'lin2023')",
+    )
+    cascade_model: Literal["srim", "lin2023"] = Field(
+        "srim",
+        description=(
+            "Full-cascade bookkeeping. 'srim' reproduces SRIM-2013: moving atoms stop at 1 eV and a "
+            "replacement needs the projectile to end below that energy, which is known to "
+            "over-count vacancies (Agarwal 2021, Lin 2023). 'lin2023' sets the final and "
+            "replacement energies to Ed, as recommended by Lin et al. (2023) and used by OpenTRIM"
+        ),
+    )
+    sputter_model: Literal["srim", "bca", "displaced"] = Field(
+        "srim",
+        description=(
+            "Which struck atoms can be sputtered. 'srim': atoms receiving more than Es but less "
+            "than Ed are also followed, only to see whether they escape; their energy stays in "
+            "the phonon tally, as in SRIM's output files. 'bca': the same atoms are followed with "
+            "full energy bookkeeping (as SDTrimSP/TRIM.SP do). 'displaced': only displaced atoms "
+            "(T > Ed) can be sputtered"
+        ),
+    )
+    replacement_energy_eV: Optional[float] = Field(
+        None,
+        description="A like atom ending a collision below this energy takes the struck atom's "
+        "site (replacement). Default: the recoil final energy ('srim') or Ed ('lin2023')",
     )
     depth_bins: int = Field(100, ge=10, le=100000)
     nrt_ed: Literal["element", "average"] = "element"

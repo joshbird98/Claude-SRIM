@@ -14,7 +14,7 @@ import numpy as np
 from numba import njit
 
 from ..physics.scattering import magic_scatter
-from .rng import energy_loss_sample, seed_state, uniform
+from .rng import energy_loss_sample, energy_loss_sample_clipped, seed_state, uniform
 
 # ---------------------------------------------------------------- modes
 MODE_IONS_ONLY = 0  # no damage bookkeeping beyond phonons (fastest)
@@ -62,7 +62,9 @@ S_REC_BACK_NOT_SPUT = 10
 S_COLLISIONS = 11
 S_RECOILS_FOLLOWED = 12
 S_E_LOST_RECOILS_OUT = 13
-N_FIXED_SCALARS = 14
+S_E_SPUT_CANDIDATES = 14  # energy of sputtered sub-threshold atoms (see sub_follow)
+S_SPUT_CANDIDATES = 15  # number of sputtered sub-threshold atoms
+N_FIXED_SCALARS = 16
 # per atom: sputtered count, sputtered energy -> at N_FIXED_SCALARS + 2k (+1)
 
 # ---------------------------------------------------------------- per-ion record columns
@@ -70,7 +72,17 @@ I_X, I_Y, I_Z, I_E, I_CX, I_CY, I_CZ, I_STATUS = 0, 1, 2, 3, 4, 5, 6, 7
 STATUS_STOPPED, STATUS_BACK, STATUS_TRANS, STATUS_REPLACED = 0.0, 1.0, 2.0, 3.0
 
 # stack columns
-K_X, K_Y, K_Z, K_CX, K_CY, K_CZ, K_E, K_SP = 0, 1, 2, 3, 4, 5, 6, 7
+K_X, K_Y, K_Z, K_CX, K_CY, K_CZ, K_E, K_SP, K_FL = 0, 1, 2, 3, 4, 5, 6, 7, 8
+STACK_COLS = 9
+# particle kinds (stack column K_FL)
+P_RECOIL = 0  # displaced recoil (T > Ed): full bookkeeping, interstitial when it stops
+P_GHOST = 1  # sub-threshold atom followed only to see whether it is sputtered (no tallies)
+P_SUBTHR = 2  # sub-threshold atom followed with full energy bookkeeping, no defects
+
+# sub_follow settings
+SUB_NONE = 0
+SUB_GHOST = 1
+SUB_FULL = 2
 
 
 @njit(cache=True, inline="always")
@@ -160,10 +172,18 @@ def transport(
     # tables on log-energy grid
     se_tab, om_tab, lnE0, inv_dlnE, nE,
     # settings
-    mode, fp_algo, straggling, ion_Ef, rec_Ef, kd_const, eps_const, nrt_average_Ed,
+    mode, fp_algo, straggling, sp_Ef, atom_Er, kd_const, eps_const, nrt_average_Ed,
+    rand_first, sub_follow, sub_depth, qc_tdam_rule, de_frac_max, sp_Efast,
     # output
     inv_bin, nbins, tally, scal, ion_rec, stack, sput_buf, sput_n,
 ):
+    """Transport ions i0..i1-1 (and their cascades), accumulating into the outputs.
+
+    Collision step (as in TRIM): choose the free path and impact parameter, move,
+    subtract the electronic loss of the path, then evaluate the collision with the
+    energy the particle had at the start of the step and subtract the recoil energy.
+    Threshold tests (stopping, replacement) use the energy after both losses.
+    """
     n_layers = layer_x1.shape[0]
     W = layer_x1[n_layers - 1]
     max_stack = stack.shape[0]
@@ -184,14 +204,16 @@ def transport(
         E = E0
         s = 0
         is_ion = True
+        kind = P_RECOIL
         top = 0  # recoil stack pointer
         rec_index = ion - i0
 
         while True:
+            ghost = kind == P_GHOST
             # ============================== transport one particle until it stops/leaves
             first = True
             replaced = False
-            Ef = ion_Ef if is_ion else rec_Ef
+            Ef = sp_Ef[s]
             while True:
                 if x < 0.0 or x >= W:
                     break
@@ -209,10 +231,24 @@ def transport(
                     if algo == FP_SRIM and pmax > layer_pmax0[L]:
                         pmax = layer_pmax0[L]
                     ls = 1.0 / (math.pi * pmax * pmax * N)
-                if first:
-                    ls *= uniform(state)
-                    first = False
                 collide = True
+                if de_frac_max > 0.0 and algo != FP_MONOLAYER and E > sp_Efast[s]:
+                    # fast particles (> 100 keV/u): keep the electronic loss of one step below
+                    # de_frac_max so the collision rate follows the falling energy; the rate per
+                    # unit length is preserved by thinning (Poisson)
+                    se0 = _interp(se_tab, s, L, lnE0, inv_dlnE, nE, E)
+                    if se0 > 0.0 and ls > layer_ls0[L]:
+                        lmax = de_frac_max * E / se0
+                        if lmax < layer_ls0[L]:
+                            lmax = layer_ls0[L]  # never shorter than one monolayer
+                        if ls > lmax:
+                            if uniform(state) > lmax / ls:
+                                collide = False
+                            ls = lmax
+                if first:
+                    if is_ion and (rand_first & 1):
+                        ls *= uniform(state)
+                    first = False
                 if algo == FP_POISSON:
                     p = pmax * math.sqrt(-math.log(uniform(state)))
                     if p > pmax:
@@ -237,15 +273,19 @@ def transport(
                 dEe = se * ls
                 if straggling:
                     om = _interp(om_tab, s, L, lnE0, inv_dlnE, nE, E)
-                    dEe = energy_loss_sample(state, dEe, om * math.sqrt(ls))
+                    if straggling == 2:
+                        dEe = energy_loss_sample_clipped(state, dEe, om * math.sqrt(ls))
+                    else:
+                        dEe = energy_loss_sample(state, dEe, om * math.sqrt(ls))
                 if dEe > E:
                     dEe = E
-                xm = x + 0.5 * ls * cx
-                b = _bin(xm, inv_bin, nbins)
-                if is_ion:
-                    tally[T_IONIZ_ION, b] += dEe
-                else:
-                    tally[T_IONIZ_REC, b] += dEe
+                if not ghost:
+                    b = _bin(x + 0.5 * ls * cx, inv_bin, nbins)
+                    if is_ion:
+                        tally[T_IONIZ_ION, b] += dEe
+                    else:
+                        tally[T_IONIZ_REC, b] += dEe
+                Ecoll = E  # the collision is evaluated with the energy at the start of the step
                 E -= dEe
                 x += ls * cx
                 y += ls * cy
@@ -253,14 +293,21 @@ def transport(
 
                 if exit_flag == 1:
                     x = 0.0
+                    if (not is_ion) and E > Ef and E * cx * cx <= atom_Es[s - 1]:
+                        # below the planar surface barrier: reflected back into the target
+                        cx = -cx
+                        x = 1e-9
+                        continue
                     break
                 if exit_flag == 2:
                     x = W
                     break
-                if E <= Ef:
-                    break
                 if not collide:
+                    if E <= Ef:
+                        break
                     continue
+                if E <= 0.0:
+                    break
 
                 # ---- collision partner
                 hh = uniform(state)
@@ -268,12 +315,13 @@ def transport(
                 kend = k + layer_atom_n[L]
                 while k < kend - 1 and hh > atom_cumfrac[k]:
                     k += 1
-                scal[S_COLLISIONS] += 1.0
+                if not ghost:
+                    scal[S_COLLISIONS] += 1.0
 
-                eps = pair_f[s, k] * E
+                eps = pair_f[s, k] * Ecoll
                 bred = p / pair_a[s, k]
                 s2, ct, st = magic_scatter(eps, bred)
-                T = pair_gamma[s, k] * E * s2
+                T = pair_gamma[s, k] * Ecoll * s2
                 if T > E:
                     T = E
                 E1 = E - T
@@ -295,7 +343,13 @@ def transport(
                 El = atom_El[k]
                 stop_here = False
 
-                if T > Ed:
+                displace = T > Ed and not ghost
+                if displace and mode == MODE_QUICK and qc_tdam_rule:
+                    # SRIM's quick mode counts a knock-on only if the LSS damage energy of the
+                    # recoil reaches Ed (checked against SRIM's VACANCY.txt knock-on column)
+                    if lss_damage_energy(T, atom_Z[k], atom_M[k], kd_const, eps_const) < Ed:
+                        displace = False
+                if displace:
                     # ---------------- displacement
                     if not cascade:
                         if is_ion:
@@ -326,7 +380,7 @@ def transport(
                             tally[T_E2REC_ION, b] += T
                         tally[row + A_EABS, b] += T
                         tally[T_EVAC, b] += El
-                        if E2 > rec_Ef and top < max_stack:
+                        if E2 > sp_Ef[k + 1] and top < max_stack:
                             stack[top, K_X] = x
                             stack[top, K_Y] = y
                             stack[top, K_Z] = z
@@ -335,6 +389,7 @@ def transport(
                             stack[top, K_CZ] = rcz
                             stack[top, K_E] = E2
                             stack[top, K_SP] = k + 1
+                            stack[top, K_FL] = P_RECOIL
                             top += 1
                             scal[S_RECOILS_FOLLOWED] += 1.0
                         else:
@@ -343,9 +398,11 @@ def transport(
                                 scal[S_STACK_OVERFLOW] += 1.0
                             tally[row + A_INT, b] += 1.0
                             tally[T_PHON_REC, b] += E2 if E2 > 0.0 else 0.0
-                        # fate of the projectile at the displaced site
-                        if E1 < Ed:
-                            if sp_Z[s] == atom_Z[k]:
+                        # fate of the projectile at the displaced site. SRIM tests the
+                        # projectile's remaining energy against its final energy (1 eV);
+                        # cascade_model 'lin2023' uses Ed instead (atom_Er holds the choice).
+                        if E1 < atom_Er[k]:
+                            if sp_Z[s] == atom_Z[k] and kind == P_RECOIL:
                                 replaced = True  # replacement collision: no vacancy
                                 tally[row + A_REPL, b] += 1.0
                             else:
@@ -362,11 +419,29 @@ def transport(
                             else:
                                 tally[T_VAC_REC, b] += 1.0
                 else:
-                    # ---------------- sub-threshold transfer: heat
-                    if is_ion:
-                        tally[T_PHON_ION, b] += T
-                    else:
-                        tally[T_PHON_REC, b] += T
+                    # ---------------- sub-threshold transfer: the struck atom stays put (heat),
+                    # but it may still be followed to see whether it escapes the surface
+                    spawn = (cascade and sub_follow != SUB_NONE and T > atom_Es[k]
+                             and x < sub_depth and top < max_stack)
+                    if spawn:
+                        stack[top, K_X] = x
+                        stack[top, K_Y] = y
+                        stack[top, K_Z] = z
+                        stack[top, K_CX] = rcx
+                        stack[top, K_CY] = rcy
+                        stack[top, K_CZ] = rcz
+                        stack[top, K_E] = T
+                        stack[top, K_SP] = k + 1
+                        if ghost or sub_follow == SUB_GHOST:
+                            stack[top, K_FL] = P_GHOST
+                        else:
+                            stack[top, K_FL] = P_SUBTHR
+                        top += 1
+                    if not ghost and not (spawn and sub_follow == SUB_FULL):
+                        if is_ion:
+                            tally[T_PHON_ION, b] += T
+                        else:
+                            tally[T_PHON_REC, b] += T
 
                 E = E1
                 cx = ncx
@@ -434,19 +509,26 @@ def transport(
                             scal[S_SPUT_EVENTS_LOST] += 1.0
                         scal[N_FIXED_SCALARS + 2 * ksp] += 1.0
                         scal[N_FIXED_SCALARS + 2 * ksp + 1] += E - Es
-                        scal[S_E_SPUT] += E - Es
-                        tally[T_PHON_REC, 0] += Es
-                    else:
+                        if ghost:
+                            # its energy is already booked as heat where it was struck
+                            scal[S_SPUT_CANDIDATES] += 1.0
+                            scal[S_E_SPUT_CANDIDATES] += E - Es
+                        else:
+                            scal[S_E_SPUT] += E - Es
+                            tally[T_PHON_REC, 0] += Es
+                    elif not ghost:
                         # cannot escape: comes to rest at the surface
                         scal[S_REC_BACK_NOT_SPUT] += 1.0
-                        tally[row + A_INT, 0] += 1.0
+                        if kind == P_RECOIL:
+                            tally[row + A_INT, 0] += 1.0
                         tally[T_PHON_REC, 0] += E
                 elif x >= W:
-                    scal[S_TRANS_RECOILS] += 1.0
-                    scal[S_E_TRANS_RECOILS] += E
-                else:
+                    if not ghost:
+                        scal[S_TRANS_RECOILS] += 1.0
+                        scal[S_E_TRANS_RECOILS] += E
+                elif not ghost:
                     b = _bin(x, inv_bin, nbins)
-                    if not replaced:
+                    if not replaced and kind == P_RECOIL:
                         tally[row + A_INT, b] += 1.0
                     tally[T_PHON_REC, b] += E
 
@@ -462,5 +544,6 @@ def transport(
             cz = stack[top, K_CZ]
             E = stack[top, K_E]
             s = int(stack[top, K_SP])
+            kind = int(stack[top, K_FL])
             is_ion = False
     return 0

@@ -8,10 +8,8 @@ approach is found by Newton iteration on the universal potential.
 
 import math
 
-import numpy as np
 from numba import njit
 
-from .constants import BOHR
 
 # universal screening function phi(x) = sum c_i exp(-d_i x)
 _C1, _C2, _C3, _C4 = 0.18175, 0.50986, 0.28022, 0.028171

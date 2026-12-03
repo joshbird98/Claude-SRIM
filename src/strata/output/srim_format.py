@@ -11,7 +11,6 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core import kernel as K
 
 CRLF = "\r\n"
 
@@ -62,7 +61,8 @@ def write_all(res, outdir) -> list:
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     written = []
-    depth = res.depth_edges_A[:-1]  # SRIM lists the start of each depth interval
+    # SRIM labels each depth interval by its upper edge (it prints e.g. 20.01 for 0-20 A)
+    depth = res.depth_edges_A[1:]
     n_at = len(res.atoms)
     labels = [res.atom_label(k) for k in range(n_at)]
 

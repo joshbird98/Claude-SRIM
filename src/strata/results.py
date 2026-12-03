@@ -73,6 +73,29 @@ class Results:
         sem = np.sqrt(ss / (n * (k - 1)))
         return Profile(name, unit, t / n * scale, sem * scale)
 
+    def _sem_total(self, total, sq):
+        """Standard error of a per-ion mean from chunk totals (sum over chunks of t^2/m)."""
+        n = max(self.n_ions, 1)
+        k = max(self.data.n_chunks, 2)
+        ss = max(sq - total * total / n, 0.0)
+        return math.sqrt(ss / (n * (k - 1)))
+
+    def tally_mean(self, *rows) -> tuple:
+        """Per-ion mean of the depth-integrated tally rows given, and its standard error."""
+        n = max(self.n_ions, 1)
+        t = sum(self.data.tally[r].sum() for r in rows)
+        if len(rows) == 1:
+            sq = self.data.tally_tot_sq[rows[0]]
+            return t / n, self._sem_total(t, sq)
+        # several rows: errors combined as if independent (an approximation)
+        se = math.sqrt(sum(self._sem_total(self.data.tally[r].sum(), self.data.tally_tot_sq[r]) ** 2 for r in rows))
+        return t / n, se
+
+    def scalar_mean(self, i) -> tuple:
+        n = max(self.n_ions, 1)
+        t = self.data.scal[i]
+        return t / n, self._sem_total(t, self.data.scal_sq[i])
+
     def atom_label(self, k):
         a = self.atoms[k]
         return f"{a['symbol']}{k + 1}" if sum(1 for b in self.atoms if b["symbol"] == a["symbol"]) > 1 else a["symbol"]

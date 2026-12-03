@@ -9,3 +9,7 @@ site/
 *.h5
 !tests/data/*.h5
 .numba_cache/
+
+# validation caches
+validation/srim_comparison/cases/
+validation/speed_benchmark.csv

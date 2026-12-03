@@ -77,10 +77,13 @@ binding energy, `Es` surface binding energy (eV). Defaults are SRIM's element de
 | `seed` | Random seed; the same seed gives identical results | 1 |
 | `threads` | CPU threads, 0 = all | 0 |
 | `flight_path` | `srim`, `trim85`, `poisson`, `monolayer` | `srim` |
-| `tmin_eV` | Minimum energy transfer that sets the free flight path | 0.2 |
-| `straggling` | Electronic energy-loss straggling: `none`, `bohr`, `chu`, `yang` | `chu` |
+| `tmin_eV` | Minimum energy transfer that sets the free flight path | 1 |
+| `straggling` | Electronic energy-loss straggling: `srim`, `none`, `bohr`, `chu`, `yang` | `srim` |
+| `cascade_model` | Full-cascade rules: `srim` (as SRIM-2013) or `lin2023` (final and replacement energies = Ed) | `srim` |
+| `replacement_energy_eV` | Override the replacement energy | from `cascade_model` |
+| `sputter_model` | Which struck atoms can be sputtered: `srim`, `bca`, `displaced` (see [Physics](physics.md)) | `srim` |
 | `stopping` | `srim13` or `srim96` electronic stopping tables | `srim13` |
-| `ion_final_energy_eV` / `recoil_final_energy_eV` | Energy below which particles stop | 1 |
+| `ion_final_energy_eV` / `recoil_final_energy_eV` | Energy below which particles stop | 1 (recoils: Ed with `lin2023`) |
 | `depth_bins` | Number of depth intervals in the profiles | 100 |
 | `nrt_ed` | Kinchin-Pease threshold: per element, or the compound average | `element` |
 

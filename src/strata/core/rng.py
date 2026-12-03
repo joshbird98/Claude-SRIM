@@ -123,3 +123,20 @@ def energy_loss_sample(state, mean, sigma):
     k = (mean / sigma) ** 2
     theta = sigma * sigma / mean
     return gamma_unit(state, k) * theta
+
+
+@njit(cache=True)
+def energy_loss_sample_clipped(state, mean, sigma):
+    """Gaussian energy loss clipped symmetrically to [0, 2 mean] (mean-preserving).
+
+    When the spread is large compared with the mean (slow ions, short steps) the
+    clipping caps the variance, so straggling fades out at low energy as in SRIM.
+    """
+    if sigma <= 0.0 or mean <= 0.0:
+        return mean
+    v = mean + sigma * gauss(state)
+    if v < 0.0:
+        return 0.0
+    if v > 2.0 * mean:
+        return 2.0 * mean
+    return v

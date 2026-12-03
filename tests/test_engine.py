@@ -83,3 +83,60 @@ def test_outputs_written(tmp_path):
     # the saved job reproduces the run
     again = strata.run(tmp_path / "job.toml")
     assert np.array_equal(again.data.ion_rec, res.data.ion_rec)
+
+
+def _cascade_job(**kw):
+    return strata.Job(
+        ion=strata.Ion(species="Si", energy_keV=10),
+        target=[strata.Layer(name="Si", thickness="200 nm", density=2.3212,
+                             elements=[strata.Element(element="Si", Ed=15, El=2, Es=4.7)])],
+        simulation=strata.Simulation(mode="full", ions=150, threads=2, seed=3, **kw),
+    )
+
+
+def test_cascade_models_trade_vacancies_for_replacements():
+    srim = strata.run(_cascade_job()).damage()
+    lin = strata.run(_cascade_job(cascade_model="lin2023")).damage()
+    assert lin["replacements_per_ion"] > 3 * srim["replacements_per_ion"]
+    assert lin["vacancies_per_ion"] < 0.8 * srim["vacancies_per_ion"]
+
+
+def test_sputter_models():
+    def job(model):
+        return strata.Job(
+            ion=strata.Ion(species="Ar", energy_keV=0.5),
+            target=[strata.Layer(name="Cu", thickness="30 nm", density=8.92,
+                                 elements=[strata.Element(element="Cu", Ed=25, El=3, Es=3.52)])],
+            simulation=strata.Simulation(mode="monolayer", ions=1500, threads=2, seed=4, sputter_model=model),
+        )
+    displaced = strata.run(job("displaced"))
+    srim = strata.run(job("srim"))
+    bca = strata.run(job("bca"))
+    assert srim.sputtering()["total_yield"] > 3 * displaced.sputtering()["total_yield"]
+    assert bca.sputtering()["total_yield"] > 3 * displaced.sputtering()["total_yield"]
+    for r in (displaced, srim, bca):
+        assert r.energy_partition()["total"] == pytest.approx(100.0, abs=1e-6)
+
+
+def test_srim_files_label_depth_bins_by_upper_edge(tmp_path):
+    res = strata.run(_job(ions=100))
+    from strata.output.srim_format import write_all
+    from strata.srimio import read_srim_folder
+    write_all(res, tmp_path)
+    run = read_srim_folder(tmp_path)
+    depth = run.tables["RANGE"][1][:, 0]
+    assert depth[0] == pytest.approx(res.bin_width_A, rel=1e-6)
+
+
+def test_read_srim_sputter_totals_per_element(tmp_path):
+    from strata.srimio import read_srim_folder
+    d = tmp_path / "SRIM Restore"
+    d.mkdir()
+    (d / "TDATA.sav").write_text(
+        "Lowest E,  Ed(min)  (eV)\r\n 1             15 \r\n"
+        "Total Sputtered Atoms and Energy (eV)     (Target Atoms 1 - 2  )\r\n"
+        "    4.294E+003 5.390E+004 1.909E+004 1.425E+005 \r\n")
+    run = read_srim_folder(tmp_path)
+    assert run.sputtered_atoms == pytest.approx(23384.0)
+    assert run.sputtered_by_atom[1] == pytest.approx((19090.0, 142500.0))
+    assert run.lowest_energy_eV == 1.0

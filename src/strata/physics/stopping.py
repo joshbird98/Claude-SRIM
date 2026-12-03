@@ -2,8 +2,8 @@
 
 Electronic stopping uses SRIM tables (SRIM-2013 by default) for every ion/target
 element pair, combined over compound targets with Bragg's rule. Below the lowest
-tabulated energy (1 keV/u) the stopping is extrapolated with SRIM's low-velocity
-power laws.
+tabulated energy (1 keV/u) the stopping is extrapolated as velocity-proportional
+(S ~ E^0.5), which is what SRIM-2013's SR Module does.
 
 Straggling follows Bohr's formula with the effective-charge scaling, the Chu
 correction and, optionally, Yang's charge-exchange term (Q. Yang et al., NIM B 61
@@ -33,8 +33,15 @@ def _load(model: str):
     return e_u, np.log(e_u), np.log(np.maximum(se, 1e-30))
 
 
-def low_energy_exponent(Z1: int, Z2: int) -> float:
-    """SRIM's velocity power law for the electronic stopping below the table range."""
+def low_energy_exponent(Z1: int, Z2: int, model: str = "srim13") -> float:
+    """Velocity power law for the electronic stopping below the table range (1 keV/u).
+
+    SRIM-2013 is velocity-proportional (S ~ E^0.5) below 1 keV/u for every ion/target
+    pair; this was checked against 224 SR Module tables. The older ZBL-85 exponents are
+    kept for the ``srim96`` model.
+    """
+    if model == "srim13":
+        return 0.5
     if Z1 == 1:
         return 0.25 if Z2 <= 6 else 0.45
     if Z1 == 2:
@@ -64,7 +71,7 @@ def electronic_xs(Z1: int, M1: float, Z2: int, E_eV, model: str = "srim13") -> n
         slope = (ls[-1] - ls[-2]) / (log_eu[-1] - log_eu[-2])
         out[over] = np.exp(ls[-1] + slope * (np.log(e_keV_u[over]) - log_eu[-1]))
     if np.any(lo):
-        p = low_energy_exponent(Z1, Z2)
+        p = low_energy_exponent(Z1, Z2, model)
         out[lo] = np.exp(ls[0]) * (e_keV_u[lo] / e_u[0]) ** p
     return out if np.ndim(E_eV) else out[0]
 
@@ -160,11 +167,16 @@ _CHU = np.array([
     [-0.4365, -0.2982, 1.6080, -0.6080],
 ])
 
-STRAGGLING_MODELS = ("none", "bohr", "chu", "yang")
+STRAGGLING_MODELS = ("srim", "none", "bohr", "chu", "yang")
 
 
-def straggling_omega2(Z1, M1, Z2s, fractions, atomic_density_A3, E_eV, model="yang", stopping_model="srim13"):
-    """Energy-loss straggling variance per unit path length [eV^2/Angstrom]."""
+def straggling_omega2(Z1, M1, Z2s, fractions, atomic_density_A3, E_eV, model="srim", stopping_model="srim13"):
+    """Energy-loss straggling variance per unit path length [eV^2/Angstrom].
+
+    Models: ``srim`` (Bohr x effective-charge fraction; the transport kernel samples it
+    as a Gaussian clipped to [0, 2 x mean], which reproduces SRIM-2013), ``bohr``,
+    ``chu`` (Chu correction) and ``yang`` (Chu + charge-exchange term).
+    """
     E = np.atleast_1d(np.asarray(E_eV, dtype=np.float64))
     if model == "none":
         return np.zeros_like(E)
@@ -182,6 +194,10 @@ def straggling_omega2(Z1, M1, Z2s, fractions, atomic_density_A3, E_eV, model="ya
         s_ion = electronic_xs(Z1, M1, z2, E, stopping_model)
         s_h = electronic_xs(1, 1.008, z2, E / M1 * 1.008, stopping_model)
         charge2 = np.clip(s_ion / (s_h * Z1 * Z1), 0.0, 1.0)
+        if model == "srim":
+            # Bohr straggling scaled by the effective charge fraction (sampled with SRIM-like clipping)
+            total += bohr * charge2
+            continue
         chu = np.ones_like(E)
         if z2 > 1:
             c = _CHU[min(z2, len(_CHU) - 1)]

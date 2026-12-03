@@ -12,6 +12,8 @@ from ..physics import scattering, stopping
 from ..physics.constants import AVOGADRO_A3
 from . import kernel as K
 
+SUB_CODES = {"srim": K.SUB_GHOST, "bca": K.SUB_FULL, "displaced": K.SUB_NONE}
+
 MODE_CODES = {
     "ions-only": K.MODE_IONS_ONLY,
     "quick": K.MODE_QUICK,
@@ -138,7 +140,20 @@ def prepare(job: Job) -> Prepared:
     nbins = sim.depth_bins
     n_rows = K.N_FIXED_ROWS + K.ROWS_PER_ATOM * n_atoms
     n_scalars = K.N_FIXED_SCALARS + 2 * n_atoms
-    rec_ef = sim.recoil_final_energy_eV if sim.recoil_final_energy_eV is not None else 1.0
+    # final energy of each moving species (0 = ion) and replacement energy of each atom
+    sp_Ef = np.empty(n_sp)
+    sp_Ef[0] = float(sim.ion_final_energy_eV)
+    atom_Er = np.empty(n_atoms)
+    for k in range(n_atoms):
+        if sim.recoil_final_energy_eV is not None:
+            ef = float(sim.recoil_final_energy_eV)
+        else:
+            ef = float(atom_Ed[k]) if sim.cascade_model == "lin2023" else 1.0
+        sp_Ef[k + 1] = ef
+        if sim.replacement_energy_eV is not None:
+            atom_Er[k] = float(sim.replacement_energy_eV)
+        else:
+            atom_Er[k] = float(atom_Ed[k]) if sim.cascade_model == "lin2023" else ef
     if sim.nrt_ed == "average":
         # Ghoniem & Chou effective threshold, per layer composition of the first layer
         fr = np.array([a["fraction"] for a in atoms if a["layer"] == 0])
@@ -178,12 +193,20 @@ def prepare(job: Job) -> Prepared:
         nE=int(nE),
         mode=MODE_CODES[sim.mode],
         fp_algo=FP_CODES[sim.flight_path],
-        straggling=sim.straggling != "none",
-        ion_Ef=float(sim.ion_final_energy_eV),
-        rec_Ef=float(rec_ef),
+        straggling={"none": 0, "srim": 2}.get(sim.straggling, 1),
+        sp_Ef=sp_Ef,
+        atom_Er=atom_Er,
         kd_const=float(sim.lss_kd_const),
         eps_const=float(sim.lss_eps_const),
         nrt_average_Ed=float(nrt_avg),
+        rand_first=0 if sim.mode == "monolayer" else 1,
+        sub_follow=SUB_CODES[sim.sputter_model],
+        qc_tdam_rule=True,
+        # fast particles (above 100 keV/u): at most 2% electronic loss per step
+        de_frac_max=0.02,
+        sp_Efast=100e3 * np.asarray(sp_M, dtype=np.float64),
+        # sub-threshold atoms deeper than ~10 monolayers cannot reach the surface
+        sub_depth=10.0 * float(np.max(layer_N ** (-1.0 / 3.0))),
         inv_bin=nbins / width,
         nbins=int(nbins),
     )

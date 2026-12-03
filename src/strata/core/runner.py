@@ -27,8 +27,9 @@ def _call(prep: Prepared, i0, i1, seed, tally, scal, ion_rec, stack, sput_buf, s
         a["pair_a"], a["pair_f"], a["pair_gamma"], a["pair_mr"],
         a["fp_a"], a["fp_f"], a["fp_epsdg"],
         a["se_tab"], a["om_tab"], a["lnE0"], a["inv_dlnE"], a["nE"],
-        a["mode"], a["fp_algo"], a["straggling"], a["ion_Ef"], a["rec_Ef"],
+        a["mode"], a["fp_algo"], a["straggling"], a["sp_Ef"], a["atom_Er"],
         a["kd_const"], a["eps_const"], a["nrt_average_Ed"],
+        a["rand_first"], a["sub_follow"], a["sub_depth"], a["qc_tdam_rule"], a["de_frac_max"], a["sp_Efast"],
         a["inv_bin"], a["nbins"], tally, scal, ion_rec, stack, sput_buf, sput_n,
     )
 
@@ -44,6 +45,9 @@ class RunData:
         self.tally = np.zeros((prep.n_rows, nb))
         self.tally_sq = np.zeros((prep.n_rows, nb))  # sum over chunks of (chunk mean)^2 * chunk size
         self.scal = np.zeros(prep.n_scalars)
+        # per-chunk totals squared (/ chunk size), for standard errors of depth-integrated values
+        self.tally_tot_sq = np.zeros(prep.n_rows)
+        self.scal_sq = np.zeros(prep.n_scalars)
         self.ion_rec = np.zeros((n_ions, 8))
         self.sputtered = np.zeros((0, 8))
         self.elapsed_s = 0.0
@@ -68,7 +72,7 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
             t = np.zeros((prep.n_rows, nb))
             sc = np.zeros(prep.n_scalars)
             rec = np.zeros((1, 8))
-            st = np.zeros((1000, 8))
+            st = np.zeros((1000, K.STACK_COLS))
             sb = np.zeros((10, 8))
             sn = np.zeros(1, dtype=np.int64)
             _call(prep, 0, 1, 987654321, t, sc, rec, st, sb, sn)
@@ -89,7 +93,10 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
         tally_sq = np.zeros((prep.n_rows, nb))
         ctally = np.zeros((prep.n_rows, nb))
         scal = np.zeros(prep.n_scalars)
-        stack = np.zeros((sim.max_recoils, 8))
+        cscal = np.zeros(prep.n_scalars)
+        tot_sq = np.zeros(prep.n_rows)
+        scal_sq = np.zeros(prep.n_scalars)
+        stack = np.zeros((sim.max_recoils, K.STACK_COLS))
         sput_buf = np.zeros((sput_cap, 8))
         sput_n = np.zeros(1, dtype=np.int64)
         n_chunks = 0
@@ -103,25 +110,32 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None) -> RunData:
                 next_idx[0] += 1
             i1 = min(n, i0 + chunk)
             ctally[:] = 0.0
-            _call(prep, i0, i1, sim.seed, ctally, scal, data.ion_rec[i0:i1], stack, sput_buf, sput_n)
+            cscal[:] = 0.0
+            _call(prep, i0, i1, sim.seed, ctally, cscal, data.ion_rec[i0:i1], stack, sput_buf, sput_n)
             tally += ctally
+            scal += cscal
             m = i1 - i0
             tally_sq += ctally * ctally / m
+            ct = ctally.sum(axis=1)
+            tot_sq += ct * ct / m
+            scal_sq += cscal * cscal / m
             n_chunks += 1
             with idx_lock:
                 completed[i0:i1] = True
                 done[0] += m
                 if progress is not None:
                     progress(done[0], n, time.time() - t0)
-        return tally, tally_sq, scal, sput_buf[: sput_n[0]].copy(), n_chunks
+        return tally, tally_sq, scal, sput_buf[: sput_n[0]].copy(), n_chunks, tot_sq, scal_sq
 
     with ThreadPoolExecutor(max_workers=threads) as ex:
         futs = [ex.submit(worker) for _ in range(threads)]
         parts = [f.result() for f in futs]
 
-    for tally, tally_sq, scal, sput, nc in parts:
+    for tally, tally_sq, scal, sput, nc, tot_sq, scal_sq in parts:
         data.tally += tally
         data.tally_sq += tally_sq
+        data.tally_tot_sq += tot_sq
+        data.scal_sq += scal_sq
         data.scal += scal
         data.n_chunks += nc
         if len(sput):

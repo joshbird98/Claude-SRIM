@@ -67,3 +67,17 @@ def test_straggling_positive_and_bohr_limit():
     om_bohr = stopping.straggling_omega2(2, 4.003, [14], [1], 0.05, E, "bohr")
     assert np.all(om_chu > 0)
     assert np.all(om_chu <= om_bohr * 1.05)
+
+
+def test_low_energy_stopping_is_velocity_proportional_like_srim13():
+    # SRIM-2013 SR Module values (eV per 1e15 atoms/cm2) well below the 1 keV/u table edge
+    assert stopping.electronic_xs(14, 27.977, 14, 27.98) == pytest.approx(1.133, rel=0.01)  # Si in Si, 28 eV
+    assert stopping.electronic_xs(1, 1.008, 6, 10.08) == pytest.approx(0.2785, rel=0.01)  # H in C, 10 eV
+    assert stopping.electronic_xs(7, 14.003, 6, 14.0) == pytest.approx(0.6349, rel=0.01)  # N in C, 14 eV
+
+
+def test_srim_straggling_is_bohr_times_effective_charge():
+    E = np.array([2e6])
+    bohr = stopping.straggling_omega2(2, 4.003, [79], [1], 0.059, E, "bohr")
+    srim = stopping.straggling_omega2(2, 4.003, [79], [1], 0.059, E, "srim")
+    assert 0.8 * bohr[0] < srim[0] <= bohr[0]
