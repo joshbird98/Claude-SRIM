@@ -105,9 +105,9 @@ def read_batch_file(path) -> tuple:
     p = Path(path)
     name = p.name.lower()
     if name.endswith(".toml"):
-        import tomllib
+        from .io import toml_loads
 
-        data = tomllib.loads(p.read_text(encoding="utf-8"))
+        data = toml_loads(p.read_text(encoding="utf-8"))
     elif name.endswith(".json"):
         data = json.loads(p.read_text(encoding="utf-8"))
     else:

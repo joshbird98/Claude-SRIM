@@ -8,6 +8,15 @@ from pathlib import Path
 from .model import Job
 
 
+def toml_loads(text: str) -> dict:
+    """Parse TOML (tomllib on Python 3.11+, the tomli package on 3.10)."""
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
+    return tomllib.loads(text)
+
+
 def load_job(source) -> Job:
     """Load a job from a Job, dict, or file path (.toml, .json, TRIM.IN)."""
     if isinstance(source, Job):
@@ -19,9 +28,7 @@ def load_job(source) -> Job:
     name = path.name.lower()
     if name.endswith(".toml") or name.endswith(".json"):
         if name.endswith(".toml"):
-            import tomllib
-
-            data = tomllib.loads(text.decode("utf-8"))
+            data = toml_loads(text.decode("utf-8"))
         else:
             data = json.loads(text.decode("utf-8"))
         if isinstance(data, dict) and "sweep" in data:
