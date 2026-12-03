@@ -34,7 +34,9 @@ strata-gui
 
 Set up the ion and target layers (with a list of common materials), watch the results build up
 as the ions run, explore depth profiles and ion positions, run batches and plot stopping powers.
-See the [desktop app guide](docs/gui.md).
+Every run is filed in a [library](docs/library.md) by project and experiment, with notes, tags,
+search, and side-by-side comparison of what differs between runs. See the
+[desktop app guide](docs/gui.md).
 
 ![The STRATA desktop app](docs/images/gui-summary.png)
 

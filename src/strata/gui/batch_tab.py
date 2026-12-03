@@ -7,8 +7,8 @@ import math
 import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QProgressBar, QPushButton, QSplitter, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
+    QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton, QSplitter,
+    QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ..batch import METRICS, chart_axes, param_label
@@ -75,7 +75,7 @@ class BatchTab(QWidget):
 
         intro = QLabel("Runs the job set up on the left once for every combination of the values below, then writes "
                        "a summary table, an Excel workbook with charts and a batch report. Each run also gets its own "
-                       "folder and report.", objectName="Muted")
+                       "folder and report, and the whole batch appears in the Library.", objectName="Muted")
         intro.setWordWrap(True)
 
         self.sweep = CopyTable(0, 2)
@@ -95,11 +95,8 @@ class BatchTab(QWidget):
         self.combine.currentIndexChanged.connect(self._sweep_changed)
         self.count = QLabel("", objectName="Muted")
 
-        self.folder = QLineEdit()
-        self.folder.setPlaceholderText("Documents/STRATA/batch")
-        browse = QToolButton()
-        browse.setText("…")
-        browse.clicked.connect(self._browse)
+        self.dest = QLabel("", objectName="Muted")
+        self.dest.setWordWrap(True)
 
         self.run_btn = QPushButton("Run batch")
         self.run_btn.setDefault(True)
@@ -151,12 +148,7 @@ class BatchTab(QWidget):
         r.addWidget(self.combine)
         r.addWidget(self.count, 1)
         tl.addLayout(r)
-        f = QFormLayout()
-        d = QHBoxLayout()
-        d.addWidget(self.folder, 1)
-        d.addWidget(browse)
-        f.addRow("Save batch in", d)
-        tl.addLayout(f)
+        tl.addWidget(self.dest)
         b = QHBoxLayout()
         for w in (self.run_btn, self.stop_btn):
             b.addWidget(w)
@@ -296,11 +288,6 @@ class BatchTab(QWidget):
         self.count.style().unpolish(self.count)
         self.count.style().polish(self.count)
         self.changed.emit()
-
-    def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Save the batch in", self.folder.text() or self.folder.placeholderText())
-        if d:
-            self.folder.setText(d)
 
     # ------------------------------------------------------------------ running
     def set_running(self, on: bool):

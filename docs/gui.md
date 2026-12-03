@@ -37,6 +37,11 @@ The panel on the left holds everything that defines a run. It is saved with **Fi
 as an ordinary [job file](job-files.md) (TOML or JSON), and the app reopens where you left
 off.
 
+**This run** says where the run belongs in the [library](library.md): a project and an
+experiment (pick one, or type a new name), an optional title, notes on what the run is for, and
+tags. Every run is then filed automatically, so you never have to think about folders or file
+names.
+
 **Ion.** Type a symbol, a name or an isotope (`B`, `boron`, `Si-28`, `28Si`); the line under
 it confirms what STRATA understood and which mass it will use. Leave *Mass* at *default* for
 the most abundant isotope (or the isotope you named).
@@ -64,9 +69,10 @@ settings* holds the options described in [Job files](job-files.md); hover over a
 an explanation.
 
 **Output.** Give a *Fluence* to get concentrations (atoms/cm³) and dpa as well as per-ion
-profiles. With *Save the files after every run* ticked, each run is written to its own folder
-inside *Save in* (named after the run, never overwriting an earlier one) with the formats ticked
-below. You can also save a run later with **Save results**.
+profiles. With *Save every run in the library* ticked, each run is filed in its own folder
+(named after the date and the run, never overwriting an earlier one) with the formats ticked
+below. If you untick it, **Save to library** files the last run later, and
+**File › Export results to a folder…** writes the files anywhere you like.
 
 ## Running
 
@@ -95,6 +101,15 @@ right of each chart can show the numbers as a table, copy them (they paste strai
 Excel or Origin), save them as CSV, or copy and save the chart as a PNG or SVG image. Any table
 in the app can be copied with Ctrl+C.
 
+## The library
+
+The **Library** tab lists every run and batch, filed by project and experiment, with their
+notes and key results. Search it, reopen any run with all its plots, load an old setup to run
+it again, move and rename things, and select several runs to compare them: their profiles are
+overlaid and a table shows exactly which settings differ. See [The library](library.md).
+
+![The Library tab](images/gui-library.png)
+
 ## Batch runs
 
 The **Batch** tab runs the job on the left once for every combination of the values you list,
@@ -105,10 +120,11 @@ parameters together.
 
 As each run finishes, it is added to the table, and the chart compares any result (projected
 range, straggling, vacancies, sputtering yield, peak concentration...) across the batch, or
-overlays the ion distributions. Double-click a run to open its report. The batch folder gets
-the same `batch_summary.csv`, `batch_summary.xlsx` (with charts) and `batch_report.html` as
-`strata batch`. **Save batch file…** writes the job and its sweep as a file you can run again
-from the app or with `strata batch`.
+overlays the ion distributions. Double-click a run to open its report. The batch is filed in
+the library under the project and experiment set on the left, with the same
+`batch_summary.csv`, `batch_summary.xlsx` (with charts) and `batch_report.html` as
+`strata batch`, and a copy of the batch file. **Save batch file…** writes the job and its
+sweep as a file you can run again from the app or with `strata batch`.
 
 ![A batch of 18 runs: three dopants at six energies](images/gui-batch.png)
 
@@ -124,7 +140,9 @@ uses the same stopping tables as the simulations, so it shows exactly what the r
 
 - **File › Open** reads STRATA job files (`.toml`, `.json`), batch files (a job with a
   `[sweep]` table, which opens in the Batch tab) and SRIM `TRIM.IN` files. You can also drop a
-  file onto the window. **File › Export TRIM.IN** writes the setup for SRIM itself.
+  file onto the window. **File › Open a saved run…** reopens a run folder.
+  **File › Export TRIM.IN** writes the setup for SRIM itself.
+- **View › Setup panel** (F9) hides the setup panel to give the results or the library more room.
 - **View › Theme** follows the system's light or dark setting, or keeps one of them.
 - The window size, the last setup and the recent files are remembered between sessions.
 - The **Log** tab records every run, where its files went and any error messages.

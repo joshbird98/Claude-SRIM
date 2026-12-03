@@ -282,7 +282,7 @@ class ResultsView(QWidget):
         if res.n_ions < res.job.simulation.ions:
             sub += f" · stopped early: {res.n_ions:,} of {res.job.simulation.ions:,} ions"
         if saved_to:
-            sub += f"\nSaved in {saved_to}"
+            sub += "\n" + (saved_to if str(saved_to).startswith("Saved") else f"Saved in {saved_to}")
         self.subheading.setText(sub)
         self.tiles.set_tiles(data["tiles"])
         if data["warnings"]:

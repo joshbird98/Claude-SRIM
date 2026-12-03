@@ -7,6 +7,8 @@ A job file describes one simulation. It can be TOML (easiest to edit), JSON, or 
 
 ```toml
 title = "As implant through an oxide/nitride stack"
+notes = "Checks the dose that reaches the silicon"   # optional, kept with the results
+tags = ["stack", "As"]                               # optional
 
 [ion]
 species = "As"          # symbol, name or isotope: "As", "Si-28", "28Si"
@@ -92,5 +94,14 @@ binding energy, `Es` surface binding energy (eV). Defaults are SRIM's element de
 | Key | Meaning | Default |
 |---|---|---|
 | `directory` | Output folder | `<jobname>_results` |
-| `formats` | Any of `srim`, `csv`, `json`, `xlsx`, `hdf5` | srim, csv, json, xlsx |
+| `formats` | Any of `srim`, `csv`, `json`, `xlsx`, `hdf5`, `report`, `raw` | srim, csv, json, xlsx, report |
 | `fluence_cm2` | Fluence for concentration/dpa conversion | none |
+| `project`, `experiment` | File the results in the [library](library.md) instead of `directory` | none |
+
+### Top-level keys
+
+| Key | Meaning | Default |
+|---|---|---|
+| `title` | A name for the run | `"<ion> <energy> keV -> <layers>"` |
+| `notes` | Free text: what the run is for; kept with the results and searchable in the library | empty |
+| `tags` | Labels for finding the run in the library | none |

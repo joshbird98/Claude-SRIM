@@ -310,6 +310,7 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
             if k not in params:
                 params.append(k)
     title = _batch_title(plan, params, sweep_names)
+    _keep_sources(sources, outdir)
     fmts = formats or ["json", "csv", "srim", "report"]
     runs = []
     t_batch = time.time()
@@ -342,6 +343,8 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
         met = _metrics(res, fl)
         runs.append({
             "id": rid, "title": job.title, "params": p, "label": ", ".join(f"{param_label(k)} {_fmt_val(v)}" for k, v in p.items()) or job.title,
+            "ion": job.ion.resolved()["symbol"], "energy_keV": job.ion.energy_keV, "mode": job.simulation.mode,
+            "target": " / ".join(L.name for L in job.target),
             "metrics": met, "ions": res.n_ions, "time_s": round(res.elapsed_s, 3), "folder": f"runs/{rid}",
             "report": f"runs/{rid}/report.html" if "report" in fmts else None,
             "profile": {"depth_nm": (res.depth_A / 10.0).tolist(), "ions": res.profile("ions").values.tolist()},
@@ -356,6 +359,25 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
     if runs:
         write_batch_outputs(batch, time.time() - t_batch)
     return batch
+
+
+def _keep_sources(sources, outdir: Path) -> None:
+    """Copy the batch file(s) into the batch folder, so the batch can be run again later."""
+    import shutil
+
+    from .io import write_job_dict
+
+    for k, src in enumerate(sources):
+        try:
+            if isinstance(src, dict):
+                d = {key: v for key, v in src.items() if key != "sweep"}
+                write_job_dict(outdir / ("batch.toml" if k == 0 else f"batch_{k + 1}.toml"), d, src.get("sweep"))
+            elif isinstance(src, (str, Path)) and Path(src).is_file():
+                dest = outdir / Path(src).name
+                if not dest.exists():
+                    shutil.copy2(src, dest)
+        except OSError:
+            pass
 
 
 # ----------------------------------------------------------------------------- outputs

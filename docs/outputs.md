@@ -13,6 +13,8 @@ Every run writes into its output folder:
 | `srim/` | SRIM-format text files (below) |
 | `job.toml` | The exact job that produced these results; re-running it reproduces them |
 | `report.html` | Self-contained report with the key numbers, depth profiles, energy partition, target and settings ([more](batch.md#the-single-run-report)) |
+| `results.npz` | The raw tallies, so the run can be reopened later with every plot (format `raw`; always written for runs in the [library](library.md)) |
+| `strata_run.json` | For runs in the library: title, notes, tags, setup, key results and status |
 
 ## Profile units
 

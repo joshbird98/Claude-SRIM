@@ -8,7 +8,7 @@ import time
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSettings, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
@@ -16,8 +16,10 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
+from .. import library as L
 from .batch_tab import BatchTab
 from .editor import JobEditor, JobError, default_job_dict, friendly_error
+from .library_tab import LibraryTab
 from .results_view import ResultsView
 from .stopping_tab import StoppingTab
 from .theme import DARK, LIGHT, palette, stylesheet, system_prefers_dark
@@ -67,23 +69,9 @@ def app_icon() -> QIcon:
 
 
 def write_job_file(path: Path, data: dict, sweep: dict = None):
-    from ..io import _to_toml, _toml_value
+    from ..io import write_job_dict
 
-    path = Path(path)
-    data = {k: v for k, v in data.items() if k != "sweep"}
-    if path.suffix.lower() == ".json":
-        if sweep:
-            data["sweep"] = sweep
-        path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        return
-    text = _to_toml(data)
-    if sweep and sweep.get("parameters"):
-        text += "[sweep]\n"
-        for k, v in sweep["parameters"].items():
-            text += f"{json.dumps(k)} = {_toml_value(v)}\n"
-        if sweep.get("combine", "product") != "product":
-            text += f'combine = "{sweep["combine"]}"\n'
-    path.write_text(text, encoding="utf-8")
+    write_job_dict(path, data, sweep)
 
 
 class MainWindow(QMainWindow):
@@ -113,6 +101,7 @@ class MainWindow(QMainWindow):
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self.results = ResultsView(self.theme)
+        self.library = LibraryTab(self.theme)
         self.batch = BatchTab(self.theme)
         self.stopping = StoppingTab(self.theme)
         self.log = QPlainTextEdit(objectName="Log")
@@ -120,6 +109,7 @@ class MainWindow(QMainWindow):
         self.log.setMaximumBlockCount(5000)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.results, "Results")
+        self.tabs.addTab(self.library, "Library")
         self.tabs.addTab(self.batch, "Batch")
         self.tabs.addTab(self.stopping, "Stopping powers")
         self.tabs.addTab(self.log, "Log")
@@ -154,6 +144,10 @@ class MainWindow(QMainWindow):
         self._make_statusbar()
 
         self.editor.changed.connect(self._edited)
+        self.library.changed.connect(lambda: self.editor.set_library_choices(self.library.choices()))
+        self.library.open_run.connect(self.open_run_folder)
+        self.library.use_setup.connect(self.use_setup)
+        self.library.load_batch.connect(self.load_batch_folder)
         self.batch.run_clicked.connect(self.run_batch)
         self.batch.stop_clicked.connect(self.stop)
         self.batch.save_clicked.connect(self.save_batch_file)
@@ -183,8 +177,12 @@ class MainWindow(QMainWindow):
                         triggered=self.save)
         self.a_save_as = A("Save &as…", self, shortcut=QKeySequence("Ctrl+Shift+S"), triggered=self.save_as)
         self.a_export_trim = A("Export TRIM.IN…", self, triggered=self.export_trim_in)
-        self.a_save_results = A(self._icon("SP_DriveFDIcon"), "Save &results…", self, shortcut=QKeySequence("Ctrl+R"),
+        self.a_save_results = A(self._icon("SP_DriveFDIcon"), "Save to library", self, shortcut=QKeySequence("Ctrl+R"),
                                 triggered=self.save_results)
+        self.a_save_results.setToolTip("File the results of the last run in the library (when they were not saved "
+                                       "automatically)")
+        self.a_export = A("&Export results to a folder…", self, triggered=self.export_results)
+        self.a_open_run = A("Open a saved &run…", self, triggered=self.open_run_dialog)
         self.a_report = A(self._icon("SP_FileDialogContentsView"), "Open re&port", self, triggered=self.open_report)
         self.a_folder = A(self._icon("SP_DirOpenIcon"), "Open results &folder", self, triggered=self.open_folder)
         self.a_quit = A("&Quit", self, shortcut=QKeySequence.StandardKey.Quit, triggered=self.close)
@@ -197,8 +195,11 @@ class MainWindow(QMainWindow):
         self.a_help = A(self._icon("SP_MessageBoxQuestion"), "Help", self, shortcut=QKeySequence.StandardKey.HelpContents,
                         triggered=lambda: self._help("index.md"))
         self.a_about = A("&About STRATA", self, triggered=self.about)
-        for a in (self.a_save_results, self.a_report, self.a_folder):
+        for a in (self.a_save_results, self.a_report, self.a_folder, self.a_export):
             a.setEnabled(False)
+        self.a_setup = A("Setup panel", self, checkable=True, checked=True, shortcut=QKeySequence("F9"),
+                         toggled=lambda on: self.scroll.setVisible(on))
+        self.a_setup.setToolTip("Show or hide the setup panel on the left (F9), e.g. to give the Library more room")
         self.theme_group = QActionGroup(self)
         self.theme_actions = {}
         for key, label in (("system", "Follow the system setting"), ("light", "Light"), ("dark", "Dark")):
@@ -214,11 +215,12 @@ class MainWindow(QMainWindow):
         for a in (self.a_new, self.a_open):
             f.addAction(a)
         self.recent_menu = f.addMenu("Open &recent")
+        f.addAction(self.a_open_run)
         f.addSeparator()
         for a in (self.a_save, self.a_save_as, self.a_export_trim):
             f.addAction(a)
         f.addSeparator()
-        for a in (self.a_save_results, self.a_report, self.a_folder):
+        for a in (self.a_save_results, self.a_export, self.a_report, self.a_folder):
             f.addAction(a)
         f.addSeparator()
         f.addAction(self.a_quit)
@@ -226,6 +228,7 @@ class MainWindow(QMainWindow):
         for a in (self.a_run, self.a_stop, self.a_batch):
             r.addAction(a)
         v = mb.addMenu("&View")
+        v.addAction(self.a_setup)
         t = v.addMenu("Theme")
         for a in self.theme_actions.values():
             t.addAction(a)
@@ -292,11 +295,12 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         app.setPalette(palette(self.theme))
         app.setStyleSheet(stylesheet(self.theme))
-        for w in (self.results, self.batch, self.stopping):
+        for w in (self.results, self.library, self.batch, self.stopping):
             w.set_theme(self.theme)
 
     # ------------------------------------------------------------------ settings
     def _restore(self, path):
+        self.library.refresh()
         g = self.settings.value("geometry")
         if isinstance(g, QByteArray) and not g.isEmpty():
             self.restoreGeometry(g)
@@ -363,6 +367,7 @@ class MainWindow(QMainWindow):
     def _edited(self):
         self.dirty = True
         self._update_title()
+        self._update_placeholders()
         if self.tabs.currentWidget() is self.stopping:
             self.stopping.set_job(self.editor.to_dict())
 
@@ -379,21 +384,18 @@ class MainWindow(QMainWindow):
         name = self.path.name if self.path else "untitled"
         self.setWindowTitle(f"{name}{' *' if self.dirty else ''} – STRATA {__version__}")
 
-    def _docs_base(self) -> Path:
-        d = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation) or str(Path.home())
-        return Path(d) / "STRATA"
-
     def _save_base(self) -> Path:
-        t = self.editor.save_dir.text().strip()
-        if t:
-            return Path(t).expanduser()
-        if self.path is not None:
-            return self.path.parent
-        return self._docs_base()
+        """Where job files are saved by default: the current experiment's folder in the library."""
+        p, x = self.editor.library_place()
+        lib = self.library.lib
+        exp = lib.experiment(p, x)
+        if exp is not None:
+            return exp.path
+        return self.path.parent if self.path is not None else lib.root
 
     def _update_placeholders(self):
-        self.editor.save_dir.setPlaceholderText(str(self.path.parent if self.path else self._docs_base()))
-        self.batch.folder.setPlaceholderText(str(self._save_base()))
+        p, x = self.editor.library_place()
+        self.batch.dest.setText(f"Saved in the library under {p} › {x} (set on the left, under 'This run')")
 
     def _status(self, text):
         self.msg.setText(text)
@@ -455,7 +457,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Cannot open the file", f"{path.name}:\n{e}")
             return
         self.editor.set_dict(data)
-        self.path = path if not path.name.lower().endswith(".in") else None
+        in_library = (path.parent / L.RUN_META).exists()
+        self.path = path if not (path.name.lower().endswith(".in") or in_library) else None
         self.file_has_sweep = bool(sweep)
         if sweep:
             self.batch.set_sweep(sweep)
@@ -548,7 +551,16 @@ class MainWindow(QMainWindow):
         except JobError as e:
             QMessageBox.warning(self, "Check the setup", str(e))
             return
-        save_dir = unique_dir(self._save_base() / slug(job.title)) if self.editor.autosave.isChecked() else None
+        save_dir, meta = None, None
+        if self.editor.autosave.isChecked():
+            project, experiment = self.editor.library_place()
+            try:
+                save_dir = self.library.lib.new_run_dir(job, project, experiment, label=self.editor.run_label())
+            except OSError as e:
+                QMessageBox.warning(self, "Cannot save in the library", f"{e}\n\nThe run will not be saved.")
+            meta = dict(project=project, experiment=experiment, label=self.editor.run_label(),
+                        notes=self.editor.run_notes(), tags=self.editor.run_tags())
+        self._run_place = meta
         self.last_job = job
         self.last_res = None
         self.last_saved = None
@@ -556,7 +568,7 @@ class MainWindow(QMainWindow):
             a.setEnabled(False)
         self._t_start = time.time()
         self.results.fluence = self.editor.fluence_value()
-        self.worker.start(job, save_dir, self.editor.selected_formats(), self.editor.fluence_value())
+        self.worker.start(job, save_dir, self.editor.selected_formats(), self.editor.fluence_value(), meta)
         self._set_running(True)
         self.tabs.setCurrentWidget(self.results)
         self._log(f"Run: {job.title}, {job.simulation.ions:,} ions, {job.simulation.mode} mode")
@@ -595,7 +607,10 @@ class MainWindow(QMainWindow):
         self.last_res = res
         self.last_saved = Path(saved) if saved else None
         fl = self.editor.fluence_value()
-        self.results.show_results(res, fl, saved)
+        place = getattr(self, "_run_place", None)
+        where = (f"Saved in the library under {place['project']} › {place['experiment']}: {Path(saved).name}"
+                 if saved and place else saved)
+        self.results.show_results(res, fl, where)
         s = res.summary()
         rp = s["projected_range_A"]
         msg = (f"Done: {res.n_ions:,} ions in {res.elapsed_s:,.1f} s. Projected range {rp / 10:,.4g} nm, "
@@ -603,10 +618,12 @@ class MainWindow(QMainWindow):
         self._status(msg)
         if saved:
             self._log(f"Saved in {saved}")
+            self.library.refresh(select=Path(saved))
         for w in s.get("warnings", []):
             self._log(f"Warning: {w}")
-        for a in (self.a_save_results, self.a_report):
+        for a in (self.a_report, self.a_export):
             a.setEnabled(True)
+        self.a_save_results.setEnabled(not saved)
         self.a_folder.setEnabled(bool(saved))
 
     def _run_failed(self, tb):
@@ -617,10 +634,32 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "The run failed", f"{last}\n\nThe Log tab has the details.")
 
     def save_results(self):
+        """File the last run in the library (when it was not saved automatically)."""
+        if self.last_res is None or self.last_saved is not None:
+            return
+        project, experiment = self.editor.library_place()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            folder = self.library.lib.new_run_dir(self.last_res.job, project, experiment, label=self.editor.run_label())
+            L.save_run(self.last_res, folder, self.editor.selected_formats() or ["json"], self.editor.fluence_value(),
+                       project, experiment, self.editor.run_label(), self.editor.run_notes(), self.editor.run_tags())
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Cannot save", str(e))
+            return
+        QApplication.restoreOverrideCursor()
+        self.last_saved = folder
+        self.a_folder.setEnabled(True)
+        self.a_save_results.setEnabled(False)
+        self.library.refresh(select=folder)
+        self._status(f"Saved in the library: {project} › {experiment}")
+
+    def export_results(self):
+        """Write the last run's files to a folder of your choice (outside the library)."""
         if self.last_res is None:
             return
-        start = str(self.last_saved or unique_dir(self._save_base() / slug(self.last_res.job.title)))
-        d = QFileDialog.getExistingDirectory(self, "Save the results in (a new folder is best)", str(Path(start).parent))
+        d = QFileDialog.getExistingDirectory(self, "Export the results to (a new, empty folder is best)",
+                                             str(Path.home()))
         if not d:
             return
         target = Path(d)
@@ -633,12 +672,95 @@ class MainWindow(QMainWindow):
             write_outputs(self.last_res, target, self.editor.selected_formats() or ["json"], self.editor.fluence_value())
         except Exception as e:
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "Cannot save", str(e))
+            QMessageBox.warning(self, "Cannot export", str(e))
             return
         QApplication.restoreOverrideCursor()
-        self.last_saved = target
-        self.a_folder.setEnabled(True)
-        self._status(f"Saved in {target}")
+        self._status(f"Exported to {target}")
+
+    # ------------------------------------------------------------------ saved runs
+    def open_run_dialog(self):
+        d = QFileDialog.getExistingDirectory(self, "Open a saved run (its folder)", str(self.library.lib.root))
+        if d:
+            self.open_run_folder(Path(d))
+
+    def open_run_folder(self, path):
+        path = Path(path)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            res = L.load_results(path)
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Cannot open the run", str(e))
+            return
+        QApplication.restoreOverrideCursor()
+        meta = L.read_json(path / L.RUN_META)
+        self.last_res = res
+        self.last_saved = path
+        place = f"{meta['project']} › {meta['experiment']}\n{path}" if meta.get("project") else str(path)
+        self.results.show_results(res, meta.get("fluence_cm2"), place)
+        if meta.get("title"):
+            self.results.heading.setText(meta["title"])
+        for a in (self.a_report, self.a_folder, self.a_export):
+            a.setEnabled(True)
+        self.a_save_results.setEnabled(False)
+        self.tabs.setCurrentWidget(self.results)
+        self._status(f"Opened the saved run {path.name}")
+
+    def use_setup(self, job_file):
+        """Load a saved run's setup into the editor (without tying the editor to that file)."""
+        try:
+            data = self._read_job_dict(Path(job_file))
+        except Exception as e:
+            QMessageBox.warning(self, "Cannot read the setup", str(e))
+            return
+        data.pop("sweep", None)
+        self.editor.set_dict(data)
+        self.path = None
+        self.file_has_sweep = False
+        self.dirty = True
+        self._update_title()
+        self._update_placeholders()
+        self._status(f"Loaded the setup of {Path(job_file).parent.name}; change it and press Run")
+
+    def load_batch_folder(self, folder):
+        folder = Path(folder)
+        src = folder / "batch.toml"
+        if not src.exists():
+            cands = [p for p in folder.glob("*.toml") if p.name != "job.toml"]
+            src = cands[0] if cands else None
+        if src is None:
+            QMessageBox.information(self, "No batch file", "This batch was saved without its batch file.")
+            return
+        try:
+            data = self._read_job_dict(src)
+        except Exception as e:
+            QMessageBox.warning(self, "Cannot read the batch file", str(e))
+            return
+        sweep = data.pop("sweep", None)
+        self.editor.set_dict(data)
+        if sweep:
+            self.batch.set_sweep(sweep)
+        self.path = None
+        self.file_has_sweep = bool(sweep)
+        self.dirty = True
+        self._update_title()
+        self._update_placeholders()
+        self.tabs.setCurrentWidget(self.batch)
+
+    @staticmethod
+    def _read_job_dict(path: Path) -> dict:
+        name = path.name.lower()
+        if name.endswith(".toml"):
+            from ..io import toml_loads
+
+            return toml_loads(path.read_text(encoding="utf-8"))
+        if name.endswith(".json"):
+            return json.loads(path.read_text(encoding="utf-8"))
+        from ..io import load_job
+
+        d = load_job(path).model_dump(mode="json", exclude_none=True)
+        d.pop("title", None)
+        return d
 
     def open_report(self):
         if self.last_res is None:
@@ -684,20 +806,23 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "Check the batch", friendly_error(e))
             return
-        folder = self.batch.folder.text().strip()
-        root = Path(folder).expanduser() if folder else self._save_base()
-        if self.path is not None and self.file_has_sweep:
-            name = slug(self.path.stem + "_batch")
-        else:
-            from ..batch import _batch_title
+        from ..batch import _batch_title
 
-            name = slug(_batch_title(plan, list(sweep["parameters"]), []))
-        outdir = unique_dir(root / name)
+        project, experiment = self.editor.library_place()
+        title = self.editor.run_label() or _batch_title(plan, list(sweep["parameters"]), [])
+        try:
+            outdir = self.library.lib.new_run_dir(plan[0][1], project, experiment, kind="batch", batch_title=title)
+        except OSError as e:
+            QMessageBox.warning(self, "Cannot save in the library", str(e))
+            return
+        meta = dict(project=project, experiment=experiment, label=self.editor.run_label(),
+                    notes=self.editor.run_notes(), tags=self.editor.run_tags())
         total_ions = sum(j.simulation.ions for _, j in plan)
         self._t_batch = time.time()
         self.batch.started(outdir)
         self.tabs.setCurrentWidget(self.batch)
-        self.bworker.start(source, outdir, self.editor.selected_formats() or ["json"], self.editor.fluence_value())
+        fmts = list(dict.fromkeys((self.editor.selected_formats() or ["json"]) + ["raw"]))
+        self.bworker.start(source, outdir, fmts, self.editor.fluence_value(), meta)
         self._set_running(True)
         self._log(f"Batch: {len(plan)} runs, {total_ions:,} ions in all, saving in {outdir}")
 
@@ -715,6 +840,7 @@ class MainWindow(QMainWindow):
         self._set_running(False)
         self.batch.finished(batch, time.time() - self._t_batch)
         self._status(self.batch.state.text())
+        self.library.refresh(select=batch.outdir if batch.runs else None)
 
     def _batch_failed(self, tb):
         self._set_running(False)

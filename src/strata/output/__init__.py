@@ -25,6 +25,11 @@ def write_outputs(res, outdir, formats=("srim", "csv", "json"), fluence_cm2=None
     if "hdf5" in formats:
         tables.write_hdf5(res, out / "results.h5", fluence_cm2)
         written.append("results.h5")
+    if "raw" in formats:
+        from ..library import RAW, save_raw
+
+        save_raw(res, out / RAW)
+        written.append(RAW)
     # always keep the exact job that produced these results
     from ..io import save_job
 

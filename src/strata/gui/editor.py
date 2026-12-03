@@ -9,8 +9,8 @@ import re
 from PySide6.QtCore import QSignalBlocker, QStringListModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QCompleter, QFileDialog, QFormLayout, QGridLayout, QGroupBox,
-    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QSpinBox, QTableWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QCompleter, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout,
+    QHeaderView, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QTableWidget,
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -737,30 +737,41 @@ class JobEditor(QWidget):
         except ImportError:
             self.formats["hdf5"].setEnabled(False)
             self.formats["hdf5"].setToolTip("Needs the h5py package: pip install h5py")
-        self.save_dir = QLineEdit()
-        self.save_dir.setPlaceholderText("Documents/STRATA")
-        browse = QToolButton()
-        browse.setText("…")
-        browse.setToolTip("Choose the folder")
-        browse.clicked.connect(self._browse)
-        self.autosave = QCheckBox("Save the files after every run")
+        self.autosave = QCheckBox("Save every run in the library")
         self.autosave.setChecked(True)
-        self.autosave.setToolTip("Each run gets its own sub-folder, named after the run; nothing is overwritten")
+        self.autosave.setToolTip("Each run is filed under its project and experiment, in a folder named after the date "
+                                 "and the run; nothing is overwritten")
 
         out_box = QGroupBox("Output")
         of = QFormLayout(out_box)
         of.addRow("Fluence", self._with_unit(self.fluence, "ions/cm²"))
-        d = QHBoxLayout()
-        d.addWidget(self.save_dir, 1)
-        d.addWidget(browse)
-        of.addRow("Save in", d)
         of.addRow("", self.autosave)
         of.addRow("Files", fg)
 
-        title_box = QWidget()
+        # ---- where the run belongs (the library)
+        self.project = QComboBox()
+        self.project.setEditable(True)
+        self.project.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.project.setToolTip("The project this run belongs to; type a new name to start a project")
+        self.experiment = QComboBox()
+        self.experiment.setEditable(True)
+        self.experiment.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.experiment.setToolTip("The experiment within the project; type a new name to start one")
+        self._choices = {}
+        self.project.currentTextChanged.connect(self._project_changed)
+        self.notes = QPlainTextEdit()
+        self.notes.setPlaceholderText("What is this run for? e.g. 'match the SIMS profile of sample S12'")
+        self.notes.setFixedHeight(54)
+        self.notes.setTabChangesFocus(True)
+        self.tags = QLineEdit()
+        self.tags.setPlaceholderText("optional, separated by commas")
+        title_box = QGroupBox("This run")
         tf = QFormLayout(title_box)
-        tf.setContentsMargins(4, 0, 4, 0)
+        tf.addRow("Project", self.project)
+        tf.addRow("Experiment", self.experiment)
         tf.addRow("Title", self.title)
+        tf.addRow("Notes", self.notes)
+        tf.addRow("Tags", self.tags)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 4, 8, 8)
@@ -782,8 +793,11 @@ class JobEditor(QWidget):
         for w in (self.ions, self.threads, self.seed):
             w.valueChanged.connect(self._emit)
         self.fluence.valueChanged.connect(self._emit)
-        self.save_dir.textChanged.connect(self._emit)
         self.autosave.toggled.connect(self._emit)
+        for w in (self.project, self.experiment):
+            w.currentTextChanged.connect(self._emit)
+        self.notes.textChanged.connect(self._emit)
+        self.tags.textChanged.connect(self._emit)
         self.layers.changed.connect(self._emit)
         self.set_dict(default_job_dict())
 
@@ -800,10 +814,38 @@ class JobEditor(QWidget):
         if not self._loading:
             self.changed.emit()
 
-    def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Save results in", self.save_dir.text() or self.save_dir.placeholderText())
-        if d:
-            self.save_dir.setText(d)
+    # ------------------------------------------------------------------ library
+    def set_library_choices(self, choices: dict):
+        """{project: [experiments]} from the library, for the two menus."""
+        self._choices = dict(choices)
+        p, x = self.project.currentText(), self.experiment.currentText()
+        with QSignalBlocker(self.project):
+            self.project.clear()
+            self.project.addItems(sorted(self._choices, key=str.lower) or ["Unsorted"])
+            self.project.setCurrentText(p or "Unsorted")
+        self._project_changed()
+        if x:
+            self.experiment.setCurrentText(x)
+
+    def _project_changed(self, *_):
+        x = self.experiment.currentText()
+        exps = self._choices.get(self.project.currentText(), [])
+        with QSignalBlocker(self.experiment):
+            self.experiment.clear()
+            self.experiment.addItems(exps or ["General"])
+            self.experiment.setCurrentText(x if x in exps or not exps else exps[0])
+
+    def library_place(self) -> tuple:
+        return (self.project.currentText().strip() or "Unsorted", self.experiment.currentText().strip() or "General")
+
+    def run_label(self):
+        return self.title.text().strip() or None
+
+    def run_notes(self) -> str:
+        return self.notes.toPlainText().strip()
+
+    def run_tags(self) -> list:
+        return [t.strip() for t in self.tags.text().split(",") if t.strip()]
 
     def _species_changed(self, *_):
         t = self.species.text().strip()
@@ -855,9 +897,11 @@ class JobEditor(QWidget):
         d = copy.deepcopy(d)
         self._loading = True
         try:
-            known = ("title", "ion", "target", "simulation", "output", "sweep")
+            known = ("title", "notes", "tags", "ion", "target", "simulation", "output", "sweep")
             self._extra_top = {k: v for k, v in d.items() if k not in known}
             self.title.setText(d.get("title", "") or "")
+            self.notes.setPlainText(d.get("notes", "") or "")
+            self.tags.setText(", ".join(d.get("tags", []) or []))
             ion = d.get("ion", {})
             self.species.setText(str(ion.get("species", "B")))
             self.energy.setValue(float(ion.get("energy_keV", 50)))
@@ -882,8 +926,12 @@ class JobEditor(QWidget):
             if fmts:
                 for k, cb in self.formats.items():
                     cb.setChecked(k in fmts and cb.isEnabled())
-            if out.get("directory"):
-                self.save_dir.setText(out["directory"])
+            if out.get("project"):
+                self.project.setCurrentText(out["project"])
+                self._project_changed()
+            if out.get("experiment"):
+                self.experiment.setCurrentText(out["experiment"])
+            self._extra_out = {k: v for k, v in out.items() if k not in ("formats", "fluence_cm2", "project", "experiment")}
             self._mode_changed()
             self._species_changed()
         finally:
@@ -893,6 +941,10 @@ class JobEditor(QWidget):
         d = {}
         if self.title.text().strip():
             d["title"] = self.title.text().strip()
+        if self.run_notes():
+            d["notes"] = self.run_notes()
+        if self.run_tags():
+            d["tags"] = self.run_tags()
         ion = {"species": self.species.text().strip(), "energy_keV": float(self.energy.value())}
         if self.angle.value():
             ion["angle_deg"] = float(self.angle.value())
@@ -927,8 +979,8 @@ class JobEditor(QWidget):
             fl = None
         if fl:
             out["fluence_cm2"] = fl
-        if self.save_dir.text().strip():
-            out["directory"] = self.save_dir.text().strip()
+        out["project"], out["experiment"] = self.library_place()
+        out.update(getattr(self, "_extra_out", {}))
         d["output"] = out
         d.update(self._extra_top)
         return d

@@ -50,6 +50,30 @@ def save_job(job: Job, path) -> None:
         path.write_text(_to_toml(data))
 
 
+def write_job_dict(path, data: dict, sweep: dict = None) -> None:
+    """Write a job dict (as edited, e.g. with 'auto' thickness) and an optional sweep as TOML or JSON."""
+    path = Path(path)
+    data = {k: v for k, v in data.items() if k != "sweep"}
+    if path.suffix.lower() == ".json":
+        if sweep:
+            data["sweep"] = sweep
+        path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        return
+    text = _to_toml(data)
+    if sweep:
+        params = dict(sweep.get("parameters") or {})
+        params.update({k: v for k, v in sweep.items() if k not in ("parameters", "combine", "name")})
+        if params:
+            text += "[sweep]\n"
+            for k, v in params.items():
+                text += f"{json.dumps(k)} = {_toml_value(v)}\n"
+            if sweep.get("combine", "product") != "product":
+                text += f'combine = "{sweep["combine"]}"\n'
+            if sweep.get("name"):
+                text += f"name = {json.dumps(sweep['name'])}\n"
+    path.write_text(text, encoding="utf-8")
+
+
 def _toml_value(v):
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -64,8 +88,11 @@ def _toml_value(v):
 
 def _to_toml(data: dict) -> str:
     lines = []
-    if "title" in data:
-        lines.append(f"title = {_toml_value(data['title'])}\n")
+    for key in ("title", "notes", "tags"):
+        if data.get(key) not in (None, "", []):
+            lines.append(f"{key} = {_toml_value(data[key])}")
+    if lines:
+        lines.append("")
     for section in ("ion", "simulation", "output"):
         if section in data:
             lines.append(f"[{section}]")

@@ -64,12 +64,21 @@ def main():
 @click.option("-s", "--seed", type=int, help="Random seed")
 @click.option("-m", "--mode", type=click.Choice(["ions-only", "quick", "full", "monolayer"]))
 @click.option("-o", "--out", "outdir", type=click.Path(file_okay=False), help="Output folder")
-@click.option("-f", "--format", "formats", help="Comma list: srim,csv,json,xlsx,hdf5,report")
+@click.option("-f", "--format", "formats", help="Comma list: srim,csv,json,xlsx,hdf5,report,raw")
 @click.option("--fluence", type=float, help="Fluence [ions/cm2] for concentration and dpa profiles")
+@click.option("-p", "--project", help="Save the run in this project of the STRATA library")
+@click.option("-e", "--experiment", help="Experiment within the project (default: General)")
+@click.option("--notes", help="Notes kept with the run in the library")
+@click.option("--tag", "tags", multiple=True, help="A tag for the library (repeat for more)")
 @click.option("--json", "as_json", is_flag=True, help="Print the result summary as JSON on stdout")
 @click.option("-q", "--quiet", is_flag=True, help="No progress output")
-def run(job, ions, threads, seed, mode, outdir, formats, fluence, as_json, quiet):
-    """Run a simulation from a job file (.toml/.json) or a SRIM TRIM.IN file."""
+def run(job, ions, threads, seed, mode, outdir, formats, fluence, project, experiment, notes, tags, as_json, quiet):
+    """Run a simulation from a job file (.toml/.json) or a SRIM TRIM.IN file.
+
+    With --project (or 'project' in the job's [output] table) the run is filed in the
+    STRATA library: <library>/<project>/<experiment>/<date>_<ion><energy>_<target>/,
+    where the desktop app and 'strata library list' can find it.
+    """
     from . import run as run_job
     from .io import load_job
     from .output import write_outputs
@@ -92,6 +101,14 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, as_json, quiet
         j = j.model_copy(update={"simulation": j.simulation.model_copy(update=upd)})
     fmts = [f.strip() for f in formats.split(",")] if formats else j.output.formats
     fl = fluence or j.output.fluence_cm2
+    project = project or j.output.project
+    experiment = experiment or j.output.experiment
+    lib = None
+    if outdir is None and (project or experiment):
+        from .library import Library, user_label
+
+        lib = Library().scan()
+        outdir = lib.new_run_dir(j, project or "", experiment or "", label=user_label(j))
     if outdir is None:
         outdir = j.output.directory or (Path(job).with_suffix("").name + "_results")
 
@@ -104,12 +121,21 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, as_json, quiet
     except Exception as exc:
         _err(f"Simulation failed: {exc}")
         sys.exit(1)
-    written = write_outputs(res, outdir, fmts, fl)
+    if lib is not None:
+        from .library import save_run, user_label
+
+        meta = save_run(res, outdir, fmts, fl, project or "", experiment or "", user_label(j), notes or j.notes,
+                        list(tags) or j.tags)
+        written = meta["files"] + ["strata_run.json"]
+    else:
+        written = write_outputs(res, outdir, fmts, fl)
     from .output.tables import summary_dict
 
     s = summary_dict(res, fl)
     s["output_directory"] = str(Path(outdir).resolve())
     s["files"] = written
+    if lib is not None:
+        s["library"] = {"project": meta["project"], "experiment": meta["experiment"], "id": meta["id"]}
     if as_json:
         click.echo(json.dumps(s, indent=2))
         return
@@ -127,9 +153,12 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, as_json, quiet
 @click.option("-s", "--seed", type=int, help="Random seed for every run")
 @click.option("-f", "--format", "formats", help="Per-run outputs, comma list (default: json,csv,srim,report)")
 @click.option("--fluence", type=float, help="Fluence [ions/cm2] for concentration and dpa")
+@click.option("-p", "--project", help="Save the batch in this project of the STRATA library")
+@click.option("-e", "--experiment", help="Experiment within the project (default: General)")
+@click.option("--notes", help="Notes kept with the batch in the library")
 @click.option("--json", "as_json", is_flag=True, help="Print the batch summary as JSON on stdout")
 @click.option("-q", "--quiet", is_flag=True, help="No progress output")
-def batch(files, outdir, ions, threads, seed, formats, fluence, as_json, quiet):
+def batch(files, outdir, ions, threads, seed, formats, fluence, project, experiment, notes, as_json, quiet):
     """Run a parameter sweep or a list of jobs, with a combined summary and report.
 
     \b
@@ -139,17 +168,32 @@ def batch(files, outdir, ions, threads, seed, formats, fluence, as_json, quiet):
       "ion.species" = ["B", "P"]
     Several job or TRIM.IN files can also be given; each becomes a run.
     """
-    from .batch import run_batch
+    from .batch import _batch_title, plan_batch, run_batch
 
     fmts = [f.strip() for f in formats.split(",")] if formats else None
     log = None if (quiet or as_json) else _err
     t0 = time.time()
+    lib = None
     try:
+        if outdir is None and (project or experiment):
+            from .library import Library
+
+            plan, names = plan_batch(list(files))
+            params = list(dict.fromkeys(k for p, _ in plan for k in p))
+            lib = Library().scan()
+            outdir = lib.new_run_dir(plan[0][1], project or "", experiment or "", kind="batch",
+                                     batch_title=_batch_title(plan, params, names))
+            fmts = (fmts or ["json", "csv", "srim", "report"]) + ["raw"]
         res = run_batch(list(files), outdir, ions=ions, threads=threads, seed=seed, formats=fmts,
                         fluence_cm2=fluence, log=log)
     except Exception as exc:
         _err(f"Batch failed: {exc}")
         sys.exit(1)
+    if lib is not None:
+        from .library import RUN_META, batch_meta, write_json
+
+        write_json(Path(outdir) / RUN_META, batch_meta(res, project or "", experiment or "", notes=notes or "",
+                                                         elapsed_s=time.time() - t0))
     s = res.summary()
     if as_json:
         click.echo(json.dumps(s, indent=2))
@@ -282,6 +326,160 @@ def _path_A(ion, energy_keV, comp, density):
     if density is None:
         density = E.get(list(comp)[0]).density
     return csda_path_A(el.Z, m1, energy_keV, z2s, m2s, list(comp.values()), density)
+
+
+@main.group()
+def library():
+    """The STRATA library: runs filed by project and experiment.
+
+    \b
+      strata run job.toml -p "Ruby implants" -e "Cr fluence series" --notes "for sample S12"
+      strata library list -s "Cr sapphire"
+      strata library show 2026-12-03_1142
+      strata library import old_results/ -p "Ruby implants" -e "Old runs"
+    """
+
+
+@library.command("path")
+@click.option("--set", "new", type=click.Path(file_okay=False), help="Use this folder as the library from now on")
+def library_path(new):
+    """Print (or set) the library folder."""
+    from .library import library_root, set_library_root
+
+    if new:
+        Path(new).mkdir(parents=True, exist_ok=True)
+        set_library_root(new)
+    click.echo(str(library_root()))
+
+
+def _entry_dict(e):
+    m = e.meta
+    return {"folder": str(e.path), "project": e.project, "experiment": e.experiment, "kind": e.kind, "title": e.title,
+            "created": m.get("created"), "status": m.get("status"), "ion": m.get("ion"), "energy_keV": m.get("energy_keV"),
+            "target": m.get("target"), "mode": m.get("mode"), "ions": m.get("ions"), "results": m.get("results"),
+            "notes": m.get("notes", ""), "tags": m.get("tags", []), "id": m.get("id")}
+
+
+@library.command("list")
+@click.option("-p", "--project", help="Only this project")
+@click.option("-e", "--experiment", help="Only this experiment")
+@click.option("-s", "--search", "query", help="Words that must all appear (ion, target, notes, tags...)")
+@click.option("-n", "--limit", type=int, default=50, show_default=True)
+@click.option("--json", "as_json", is_flag=True)
+def library_list(project, experiment, query, limit, as_json):
+    """List runs, newest first."""
+    from .library import Library
+
+    lib = Library().scan()
+    es = [e for e in lib.entries() if (not project or e.project == project) and (not experiment or e.experiment == experiment)
+          and (not query or e.matches(query))][:limit]
+    if as_json:
+        click.echo(json.dumps({"library": str(lib.root), "runs": [_entry_dict(e) for e in es]}, indent=2))
+        return
+    if not es:
+        click.echo(f"No runs found in {lib.root}")
+        return
+    for e in es:
+        m = e.meta
+        r = m.get("results") or {}
+        rp = r.get("rp_nm")
+        what = (f"{m.get('n_runs', '?')} runs" if e.kind == "batch" else
+                f"{m.get('ion', '')} {m.get('energy_keV', 0):g} keV, {m.get('mode', '')}")
+        click.echo(f"{m.get('created', '')[:16].replace('T', ' ')}  {e.project} › {e.experiment}  |  {e.title}  |  {what}"
+                   + (f"  |  Rp {rp:,.4g} nm" if rp else "") + ("  (stopped)" if m.get("status") == "stopped" else ""))
+        click.echo(f"    {e.path}")
+
+
+@library.command("projects")
+@click.option("--json", "as_json", is_flag=True)
+def library_projects(as_json):
+    """List projects and experiments."""
+    from .library import Library
+
+    lib = Library().scan()
+    data = [{"project": p.name, "notes": p.notes, "folder": str(p.path),
+             "experiments": [{"experiment": x.name, "runs": len(x.entries), "notes": x.notes} for x in p.experiments]}
+            for p in lib.projects]
+    if as_json:
+        click.echo(json.dumps({"library": str(lib.root), "projects": data}, indent=2))
+        return
+    click.echo(f"Library: {lib.root}")
+    for p in data:
+        click.echo(f"  {p['project']}")
+        for x in p["experiments"]:
+            click.echo(f"      {x['experiment']}  ({x['runs']} runs)")
+
+
+@library.command("show")
+@click.argument("run")
+def library_show(run):
+    """Show the record of a run (give its folder, folder name, id or the start of one)."""
+    from .library import Library
+
+    e = Library().scan().find(run)
+    if e is None:
+        _err(f"No single run matches '{run}'")
+        sys.exit(1)
+    click.echo(json.dumps(dict(e.meta, folder=str(e.path)), indent=2))
+
+
+@library.command("new")
+@click.argument("project")
+@click.argument("experiment", required=False)
+@click.option("--notes", default="", help="Notes for the project (or the experiment, if given)")
+def library_new(project, experiment, notes):
+    """Create a project (and optionally an experiment in it)."""
+    from .library import Library
+
+    lib = Library().scan()
+    path = lib.ensure_project(project, "" if experiment else notes)
+    if experiment:
+        path = lib.ensure_experiment(project, experiment, notes)
+    click.echo(str(path))
+
+
+@library.command("note")
+@click.argument("run")
+@click.argument("text", required=False)
+@click.option("--append", is_flag=True, help="Add to the existing notes instead of replacing them")
+@click.option("--tag", "tags", multiple=True, help="Add a tag (repeat for more)")
+@click.option("--title", help="Change the run's title")
+def library_note(run, text, append, tags, title):
+    """Set the notes, tags or title of a run."""
+    from .library import Library
+
+    lib = Library().scan()
+    e = lib.find(run)
+    if e is None:
+        _err(f"No single run matches '{run}'")
+        sys.exit(1)
+    ch = {}
+    if text is not None:
+        old = e.meta.get("notes", "")
+        ch["notes"] = (old + ("\n" if old else "") + text) if append else text
+    if tags:
+        ch["tags"] = list(dict.fromkeys(list(e.meta.get("tags", [])) + list(tags)))
+    if title:
+        ch["title"] = title
+    lib.update(e, **ch)
+    click.echo(json.dumps(dict(e.meta, folder=str(e.path)), indent=2))
+
+
+@library.command("import")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False))
+@click.option("-p", "--project", required=True)
+@click.option("-e", "--experiment", default="General", show_default=True)
+@click.option("--move", is_flag=True, help="Move the folder instead of copying it")
+def library_import(folder, project, experiment, move):
+    """Add an existing results folder (from 'strata run' or 'strata batch') to the library."""
+    from .library import Library
+
+    try:
+        dest = Library().scan().import_folder(folder, project, experiment, move=move)
+    except Exception as exc:
+        _err(str(exc))
+        sys.exit(1)
+    click.echo(str(dest))
 
 
 @main.command()

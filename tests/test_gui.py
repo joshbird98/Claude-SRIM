@@ -15,6 +15,8 @@ def app(tmp_path_factory):
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
 
+    os.environ["STRATA_LIBRARY"] = str(tmp_path_factory.mktemp("library"))
+
     # keep the test settings out of the user's registry / config folder
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path_factory.mktemp("settings")))
@@ -62,10 +64,13 @@ def test_editor_round_trip(app):
                      "elements": [{"element": "Si", "fraction": 1.0}, {"element": "O", "fraction": 2.0, "Ed": 20.0}]},
                     {"name": "Si", "thickness": "auto", "elements": [{"element": "Si", "fraction": 1.0}]}],
          "simulation": {"mode": "full", "ions": 1234, "seed": 7, "straggling": "bohr", "cascade_model": "lin2023"},
-         "output": {"formats": ["json", "csv"], "fluence_cm2": 1e15}}
+         "output": {"formats": ["json", "csv"], "fluence_cm2": 1e15, "project": "Ruby", "experiment": "Series A"},
+         "notes": "two lines\nof notes", "tags": ["a", "b"]}
     ed = JobEditor()
     ed.set_dict(d)
     out = ed.to_dict()
+    assert out["notes"] == d["notes"] and out["tags"] == d["tags"]
+    assert (out["output"]["project"], out["output"]["experiment"]) == ("Ruby", "Series A")
     assert out["ion"] == d["ion"]
     assert out["target"] == d["target"]
     assert out["simulation"] == d["simulation"]
@@ -76,18 +81,29 @@ def test_editor_round_trip(app):
 
 
 def test_run_from_the_window(app, tmp_path, quiet_dialogs):
+    from strata import library as L
     from strata.gui.window import MainWindow
 
     w = MainWindow()
     w.new_job()
     w.editor.ions.setValue(300)
-    w.editor.save_dir.setText(str(tmp_path))
+    w.editor.project.setCurrentText("Test project")
+    w.editor.experiment.setCurrentText("First tests")
+    w.editor.notes.setPlainText("a note")
     w.editor.fluence.setText("1e14")
     w.run()
     _wait(app, lambda: not w.worker.busy())
     app.processEvents()
     assert w.last_res is not None and w.last_res.n_ions == 300
-    assert w.last_saved is not None and (w.last_saved / "report.html").exists()
+    saved = w.last_saved
+    assert saved is not None and (saved / "report.html").exists() and (saved / L.RAW).exists()
+    assert saved.parent.name == "First tests" and saved.parent.parent.name == "Test project"
+    assert L.read_json(saved / L.RUN_META)["notes"] == "a note"
+    assert any(e.path == saved for e in w.library.lib.entries())
+    # reopen it from the library
+    w.results.clear()
+    w.open_run_folder(saved)
+    assert w.last_res.n_ions == 300 and w.results.chart.series
     assert w.results.tiles._tiles[0].value.text().endswith("nm")
     for i in range(w.results.view.count()):  # every profile view draws
         w.results.view.setCurrentIndex(i)
@@ -108,18 +124,57 @@ def test_batch_from_the_window(app, tmp_path, quiet_dialogs):
     w = MainWindow()
     w.new_job()
     w.editor.ions.setValue(200)
+    w.editor.project.setCurrentText("Test project")
+    w.editor.experiment.setCurrentText("Batches")
     w.batch.set_sweep({"parameters": {"ion.energy_keV": [10, 40], "ion.species": ["B", "P"]}})
     assert w.batch.n_runs() == 4
-    w.batch.folder.setText(str(tmp_path))
     w.run_batch()
     _wait(app, lambda: not w.bworker.busy())
     app.processEvents()
     assert len(w.batch.runs) == 4
     assert (w.batch.outdir / "batch_report.html").exists()
+    assert (w.batch.outdir / "batch.toml").exists() and (w.batch.outdir / "strata_run.json").exists()
+    assert any(e.kind == "batch" for e in w.library.lib.entries())
     for i in range(w.batch.metric.count()):
         w.batch.metric.setCurrentIndex(i)
         app.processEvents()
     assert not quiet_dialogs
+    w.close()
+
+
+def test_library_compare(app, quiet_dialogs):
+    from strata import library as L
+    from strata.gui.library_tab import LibraryTab
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    for e_keV in (20, 60):
+        w.new_job()
+        w.editor.ions.setValue(200)
+        w.editor.energy.setValue(e_keV)
+        w.editor.project.setCurrentText("Compare")
+        w.editor.experiment.setCurrentText("Energies")
+        w.run()
+        _wait(app, lambda: not w.worker.busy())
+        app.processEvents()
+    tab: LibraryTab = w.library
+    tab._scope = ("experiment", "Compare", "Energies")
+    tab.refresh()
+    assert tab.table.rowCount() == 2
+    tab.table.selectAll()
+    app.processEvents()
+    assert tab.details.currentIndex() == 2
+    labels = [tab.c_diff.item(r, 0).text() for r in range(tab.c_diff.rowCount())]
+    assert "Energy (keV)" in labels and "Projected range (nm)" in labels
+    assert len(tab.c_chart.series) == 2
+    # notes typed in the details are saved to the run record
+    tab.table.selectRow(0)
+    app.processEvents()
+    tab.d_notes.setPlainText("checked against SIMS")
+    tab._save_notes()
+    assert L.read_json(tab._current.path / L.RUN_META)["notes"] == "checked against SIMS"
+    tab.search.setText("SIMS")
+    assert tab.table.rowCount() == 1
     w.close()
 
 

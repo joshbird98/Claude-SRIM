@@ -190,7 +190,10 @@ class Simulation(_Base):
 
 class Output(_Base):
     directory: Optional[str] = None
-    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5", "report"]] = ["srim", "csv", "json", "xlsx", "report"]
+    formats: List[Literal["srim", "csv", "json", "xlsx", "hdf5", "report", "raw"]] = ["srim", "csv", "json", "xlsx", "report"]
+    project: Optional[str] = Field(
+        None, description="Save the results in this project of the STRATA library (with 'experiment')")
+    experiment: Optional[str] = Field(None, description="Experiment within the project")
     fluence_cm2: Optional[float] = Field(
         None, gt=0, description="Ion fluence [ions/cm2]; adds concentration and dpa profiles"
     )
@@ -198,6 +201,8 @@ class Output(_Base):
 
 class Job(_Base):
     title: str = ""
+    notes: str = Field("", description="Free text: what the run is for (kept with the results)")
+    tags: List[str] = Field(default_factory=list, description="Labels for finding the run in the library")
     ion: Ion
     target: List[Layer]
     simulation: Simulation = Simulation()

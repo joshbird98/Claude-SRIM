@@ -75,6 +75,11 @@ strata batch dopants.toml -n 5000 -o quick_look
 
 Runs go one after another, each using every core.
 
+## Filing batches in the library
+
+`strata batch sweep.toml -p PROJECT -e EXPERIMENT` (or *Run batch* in the desktop app) puts the
+whole batch in the [library](library.md) as one item, with each run reopenable on its own.
+
 ## What a batch writes
 
 ```

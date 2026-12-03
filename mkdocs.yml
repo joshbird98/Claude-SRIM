@@ -27,6 +27,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Desktop app: gui.md
+  - The library: library.md
   - Job files: job-files.md
   - Command line: cli.md
   - Batch runs and reports: batch.md

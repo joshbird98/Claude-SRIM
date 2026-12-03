@@ -48,3 +48,17 @@ strata batch sweep.toml --json -q -f json,csv > sweep.json
 
 From Python: `strata.run_batch("sweep.toml", "out")` returns the same data
 (`batch.runs`).
+
+## Filing runs in the library
+
+Give runs a project and experiment and they land in the shared [library](library.md), where
+the person using the desktop app will find them, with your notes:
+
+```bash
+strata run p80.toml -p "Dopants" -e "Agent checks" --notes "P 80 keV for the contact implant" --json -q
+strata library list -p "Dopants" --json          # find earlier runs and their key results
+strata library note 2026-12-03_1142 "Matches the SIMS within 3 nm" --append --tag checked
+```
+
+The JSON from `strata run` then has a `library` entry (project, experiment, id) and the
+`output_directory` of the run's folder.
