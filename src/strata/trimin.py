@@ -63,7 +63,8 @@ def read_trim_in(path) -> Job:
         el_ = section("lattice binding energies")
         es = section("surface binding energies")
     except (IndexError, ValueError, StopIteration) as exc:
-        raise TrimInError(f"Could not parse TRIM.IN '{path}': {exc}") from exc
+        raise TrimInError(f"'{Path(path).name}' does not read as a TRIM.IN file written by SRIM's TRIM setup window "
+                          f"(the ion, target and layer lines are not where TRIM puts them; {exc})") from exc
 
     if mode_code not in _MODE_FROM_SRIM:
         raise TrimInError(

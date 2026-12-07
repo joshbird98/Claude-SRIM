@@ -75,6 +75,11 @@ strata batch dopants.toml -n 5000 -o quick_look
 
 Runs go one after another, each using every core.
 
+Each run's files are written in the background while the next run simulates, so a batch
+takes little longer than its simulations. After the last run the desktop app says what it is
+still writing (the last run's files, then the summary and report); quitting during a batch
+stops it after the run in progress and still writes every finished run.
+
 ## Filing batches in the library
 
 `strata batch sweep.toml -p PROJECT -e EXPERIMENT` (or *Run batch* in the desktop app) puts the

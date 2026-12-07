@@ -122,10 +122,21 @@ def _interp(table, s, L, lnE0, inv_dlnE, nE, E):
 
 @njit(cache=True, inline="always")
 def _layer_of(x, layer_x1, n_layers):
-    for L in range(n_layers):
-        if x < layer_x1[L]:
-            return L
-    return n_layers - 1
+    """The layer at depth x: the first L with x < layer_x1[L] (the last layer past the end)."""
+    if n_layers <= 8:
+        for L in range(n_layers):
+            if x < layer_x1[L]:
+                return L
+        return n_layers - 1
+    lo = 0  # many layers: a binary search, not a scan at every step
+    hi = n_layers - 1
+    while lo < hi:
+        mid = (lo + hi) >> 1
+        if x < layer_x1[mid]:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
 
 
 @njit(cache=True, inline="always")
@@ -165,8 +176,9 @@ def transport(
     layer_x1, layer_N, layer_pmax0, layer_ls0, layer_atom_start, layer_atom_n,
     # target atoms
     atom_Z, atom_M, atom_Ed, atom_El, atom_Es, atom_cumfrac,
-    # species (0 = ion, k+1 = target atom k)
-    sp_Z,
+    # species (0 = ion, k+1 = target atom k); sp_row[s]: its row in the fp_* and *_tab tables, which are
+    # kept once per kind of moving atom (Z, mass) rather than once per target atom
+    sp_Z, sp_row,
     pair_a, pair_f, pair_gamma, pair_mr,
     fp_a, fp_f, fp_epsdg,
     # tables on log-energy grid
@@ -214,6 +226,7 @@ def transport(
             first = True
             replaced = False
             Ef = sp_Ef[s]
+            sr = sp_row[s]
             while True:
                 if x < 0.0 or x >= W:
                     break
@@ -225,9 +238,9 @@ def transport(
                     pmax = layer_pmax0[L]
                     ls = layer_ls0[L]
                 else:
-                    eps = E * fp_f[s, L]
-                    eeg = math.sqrt(eps * fp_epsdg[s, L])
-                    pmax = fp_a[s, L] / (eeg + math.sqrt(eeg) + 0.125 * eeg ** 0.1)
+                    eps = E * fp_f[sr, L]
+                    eeg = math.sqrt(eps * fp_epsdg[sr, L])
+                    pmax = fp_a[sr, L] / (eeg + math.sqrt(eeg) + 0.125 * eeg ** 0.1)
                     if algo == FP_SRIM and pmax > layer_pmax0[L]:
                         pmax = layer_pmax0[L]
                     ls = 1.0 / (math.pi * pmax * pmax * N)
@@ -236,7 +249,7 @@ def transport(
                     # fast particles (> 100 keV/u): keep the electronic loss of one step below
                     # de_frac_max so the collision rate follows the falling energy; the rate per
                     # unit length is preserved by thinning (Poisson)
-                    se0 = _interp(se_tab, s, L, lnE0, inv_dlnE, nE, E)
+                    se0 = _interp(se_tab, sr, L, lnE0, inv_dlnE, nE, E)
                     if se0 > 0.0 and ls > layer_ls0[L]:
                         lmax = de_frac_max * E / se0
                         if lmax < layer_ls0[L]:
@@ -269,10 +282,10 @@ def transport(
                     collide = False
 
                 # ---- electronic energy loss along the path
-                se = _interp(se_tab, s, L, lnE0, inv_dlnE, nE, E)
+                se = _interp(se_tab, sr, L, lnE0, inv_dlnE, nE, E)
                 dEe = se * ls
                 if straggling:
-                    om = _interp(om_tab, s, L, lnE0, inv_dlnE, nE, E)
+                    om = _interp(om_tab, sr, L, lnE0, inv_dlnE, nE, E)
                     if straggling == 2:
                         dEe = energy_loss_sample_clipped(state, dEe, om * math.sqrt(ls))
                     else:

@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.6.0 – 2026-12-07
+
+- **Batches write each run's files while the next run simulates**, so a batch takes little
+  longer than its simulations (on a 4-core laptop, writing took about as long as simulating).
+  After the last run the batch page says what it is still writing instead of standing at 100 %.
+  Quitting during a batch stops it after the run in progress and still writes every finished
+  run; quitting during a run waits for its files too.
+- **STRATA checks a run before it starts** and says what to change:
+  - memory: a run that will not fit in the computer's memory is refused (100 million ions need
+    about 13 GB), and the app asks before one that would take most of it, instead of running out
+    part-way, which could freeze the computer or crash with nothing saved;
+  - the physics' range: at least 10 eV per atom (SRIM's own limit; for a molecule, each atom's
+    share) and at most 1 GeV per nucleon, where the stopping tables end;
+  - molecules of up to 100 atoms, targets of up to 1000 layers;
+  - settings that broke the engine or gave nonsense: a negative recoil final energy (crashed),
+    seeds beyond 2⁶³−1 (crashed), an ion final energy above the ion's energy, a replacement
+    energy above 1000 eV (stopped every ion at its first collision), more than 10,000 depth
+    intervals, fluences above 10²⁰ /cm²; values given on the command line (`--ions -5`) are
+    checked as well;
+  - ion names: `p` is refused as ambiguous (proton or phosphorus: it used to mean phosphorus),
+    charges are explained (`Si-`, `N2+`: leave them out, as in SRIM), `proton`, `alpha`,
+    `deuteron` and `triton` work, and `co2` suggests `CO2`.
+- **Warnings where a fluence breaks the static picture**: when the implanted atoms reach more
+  than 10 % of the target's atoms at the peak, or sputtering at that fluence would remove a
+  good part of the implanted layer.
+- **Targets of many layers are fast**: 1000 layers took a minute and 4.7 GB to prepare and two
+  minutes to save; now half a second, 0.4 GB and a few seconds. Their profiles are drawn per
+  element instead of one line per layer.
+- **Less memory**: quick and ions-only runs no longer reserve full-cascade buffers (about 40 MB
+  per thread), and live updates of big runs use a sample of the finished ions instead of
+  copying them all several times a second.
+- **Big molecules**: the distances between atoms of one molecule are worked out once per run,
+  vectorised, from at most two million pairs. For 10,000 C₆₀ molecules that is 0.2 s and
+  0.4 GB, where each of the several times the window and the files asked took 1.2 s and 0.9 GB.
+  `pairs.csv` lists every sibling distance for molecules of up to 10 atoms (C₆₀'s 1770 columns
+  made saving a run of 5,000 molecules take 30 s; it now takes 3 s), and the range statistics are
+  worked out in the run's thread before the results are shown.
+- Fixed: a library run whose information file was damaged (cut short, or edited by hand) could
+  stop the whole Library page from opening. Library folder names are kept short so that every
+  file stays within Windows' 260-character path limit, even in a OneDrive folder.
+- Fixed: a molecule stopped before its first atom finished reported "the run failed"; opening a
+  job file with values STRATA cannot use now says which, instead of quietly rounding them.
+
 ## 0.5.2 – 2026-12-07
 
 - Fixed: after running a molecule with two or more of the same atom (CO2, N2, BF2 and so on) with

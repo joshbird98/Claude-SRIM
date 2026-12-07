@@ -23,6 +23,7 @@ class RunWorker(QObject):
     status = Signal(str)
     progress = Signal(int, int, float)  # ions done, total, seconds
     computed = Signal(object)  # Results, as soon as the simulation ends (before any file is written)
+    nothing = Signal()  # stopped before a single ion (or molecule) finished: no results
     saved = Signal(object, object, str)  # Results, folder, "library" or "export": the files are written
     save_failed = Signal(object, str, str)  # Results, error, "library" or "export"
     failed = Signal(str)
@@ -81,6 +82,7 @@ class RunWorker(QObject):
             from ..core.prepare import prepare
             from ..results import Results
 
+            runner.check_memory(job)
             self.status.emit("Preparing…" if runner._compiled else
                              "Starting the simulation engine (the very first run compiles it, which can take a minute)…")
             with D.span("run: simulate", ions=job.simulation.ions, mode=job.simulation.mode):
@@ -95,18 +97,22 @@ class RunWorker(QObject):
                     with D.span("run: collect results"):
                         res = Results(raw)
         except Exception:
-            self.failed.emit(traceback.format_exc())
+            if self.stop_event.is_set():  # e.g. a molecule stopped before its first atom finished
+                self.nothing.emit()
+            else:
+                self.failed.emit(traceback.format_exc())
             if save_dir:
                 import shutil
 
                 shutil.rmtree(save_dir, ignore_errors=True)
             return
-        if fluence and getattr(res, "is_molecular", False):
-            try:  # here, not in the window's thread, which only reads the answer when it shows the results
-                with D.span("run: neighbours at the fluence"):
-                    res.precompute(fluence)
-            except Exception:
-                pass  # the results view asks again and shows what went wrong
+        try:  # here, not in the window's thread, which then only reads the answers when it shows the results
+            with D.span("run: statistics"):
+                res.summary()  # range statistics (and for a molecule, the distances between its atoms) are kept
+                if fluence and getattr(res, "is_molecular", False):
+                    res.precompute(fluence)  # the nearest neighbours at the fluence
+        except Exception:
+            pass  # the results view asks again and shows what went wrong
         self.computed.emit(res)
         if save_dir and res.n_ions > 0:
             self._drawn.wait(3.0)  # let the window draw the results first
@@ -145,7 +151,9 @@ class BatchWorker(QObject):
     status = Signal(str)
     progress = Signal(int, int, float)
     run_started = Signal(int, int, object)  # i, n, Job
-    run_done = Signal(int, int, object)  # i, n, run record
+    run_done = Signal(int, int, object)  # i, n, run record (as soon as it is simulated)
+    run_saved = Signal(int, int, object)  # i, n, run record: its files are written (while the next run simulates)
+    stage = Signal(str)  # after the last run: what is being written
     finished = Signal(object)  # BatchResult
     failed = Signal(str)
 
@@ -189,7 +197,8 @@ class BatchWorker(QObject):
                             stop_event=self.stop_event,
                             on_run_start=lambda i, n, job: self.run_started.emit(i, n, job),
                             on_run_done=lambda i, n, run: self.run_done.emit(i, n, run),
-                            live_factory=self._new_live)
+                            on_run_saved=lambda i, n, run: self.run_saved.emit(i, n, run),
+                            on_status=self.stage.emit, live_factory=self._new_live)
             if meta is not None:
                 from pathlib import Path
 

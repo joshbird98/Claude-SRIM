@@ -45,12 +45,76 @@ class _Base(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# Where SRIM's physics (and so STRATA's) holds, and what a run can sensibly hold.
+MIN_EV_PER_ATOM = 10.0  # SRIM's own lower limit: below it an atom sticks at the surface
+MAX_KEV_PER_U = 1.0e6  # 1 GeV per nucleon: the end of the stopping tables (and of non-relativistic collisions)
+MAX_ATOMS_PER_MOLECULE = 100
+MAX_LAYERS = 1000
+MAX_TARGET_ATOMS = 2000  # elements over all layers (an Excel sheet has 16,384 columns: about 8 per atom)
+MAX_FLUENCE = 1.0e20  # ions/cm2: far past any real implant; the implanted atoms would outnumber the target's
+ION_ALIASES = {"proton": "H", "alpha": "He", "deuteron": "D", "triton": "T"}
+
+
+def clean_ion_name(text: str) -> str:
+    """'  N 2 ' -> 'N2'; 'proton' -> 'H', 'alpha' -> 'He', 'deuteron' -> 'D', 'triton' -> 'T'."""
+    t = re.sub(r"\s+", "", str(text))
+    return ION_ALIASES.get(t.lower(), t)
+
+
+def check_ion_name(sp: str) -> None:
+    """Raise ValueError for names that are empty or would be misread (an ion's charge, a lowercase p)."""
+    if not sp:
+        raise ValueError("no ion given: type an element (B, P, Si-28), a molecule (N2, BF2) or 'proton'")
+    if sp == "p":  # P is phosphorus; to an ion-beam physicist p is a proton
+        raise ValueError("'p' could be a proton or phosphorus: type H (or proton) for a proton, P for phosphorus")
+    if re.search(r"[+-]+$", sp) and not re.search(r"-\d+$", sp):
+        bare = re.sub(r"[+-]+$", "", sp)
+        raise ValueError(f"leave out the charge ('{sp}' → '{bare}'): like SRIM, STRATA does not use it, so a "
+                         "negative or a multiply charged ion is simulated as the neutral atom or molecule")
+
+
+def describe_errors(err) -> str:
+    """A pydantic ValidationError as short readable lines ('layer 2 › density: ...'); other errors as text."""
+    try:
+        errors = err.errors()
+    except AttributeError:
+        return str(err)
+    lines = []
+    for e in errors:
+        loc = list(e.get("loc", ()))
+        where = []
+        i = 0
+        while i < len(loc):
+            k = loc[i]
+            if k == "target" and i + 1 < len(loc) and isinstance(loc[i + 1], int):
+                where.append(f"layer {loc[i + 1] + 1}")
+                i += 2
+                continue
+            if k == "elements" and i + 1 < len(loc) and isinstance(loc[i + 1], int):
+                where.append(f"element {loc[i + 1] + 1}")
+                i += 2
+                continue
+            where.append(str(k).replace("_", " "))
+            i += 1
+        msg = str(e.get("msg", "")).replace("Value error, ", "")
+        lines.append(f"{' › '.join(where)}: {msg}" if where else msg)
+    return "\n".join(lines)
+
+
+def _fmt_energy(e_keV: float) -> str:
+    if e_keV < 1.0:
+        return f"{e_keV * 1000:.3g} eV"
+    if e_keV >= 1000.0:
+        return f"{e_keV / 1000:.4g} MeV"
+    return f"{e_keV:.4g} keV"
+
+
 class Element(_Base):
     """One element of a layer."""
 
     element: str = Field(description="Symbol, name or isotope, e.g. 'Si', 'silicon', 'Si-28'")
     fraction: float = Field(1.0, gt=0, description="Stoichiometric amount (normalised within the layer)")
-    mass: Optional[float] = Field(None, gt=0, description="Atomic mass [amu]; default: natural mass")
+    mass: Optional[float] = Field(None, ge=0.5, le=500, description="Atomic mass [amu]; default: natural mass")
     Ed: Optional[float] = Field(None, ge=0, description="Displacement energy [eV]")
     El: Optional[float] = Field(None, ge=0, description="Lattice binding energy [eV]")
     Es: Optional[float] = Field(None, ge=0, description="Surface binding energy [eV]")
@@ -119,21 +183,56 @@ class Ion(_Base):
                                      "its share of the energy by mass")
     energy_keV: float = Field(gt=0, description="Kinetic energy [keV]; for a molecule, of the whole molecule")
     angle_deg: float = Field(0.0, ge=0, lt=90, description="Angle of incidence from the surface normal")
-    mass: Optional[float] = Field(None, gt=0, description="Mass [amu]; default: most abundant isotope "
-                                                           "(not used for molecules)")
+    mass: Optional[float] = Field(None, ge=0.1, le=500, description="Mass [amu]; default: most abundant isotope "
+                                                                    "(not used for molecules)")
+
+    @field_validator("species", mode="before")
+    @classmethod
+    def _clean_species(cls, v):
+        return clean_ion_name(v) if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def _check_species(self):
         from . import molecule as _mol
 
+        sp = self.species
+        check_ion_name(sp)
         try:
-            mol = _mol.parse_molecule(self.species)
+            mol = _mol.parse_molecule(sp)
             if mol is None:
-                _el.parse_species(self.species)
+                _el.parse_species(sp)
         except KeyError as e:
-            raise ValueError(f"unknown ion '{self.species}': {e.args[0] if e.args else e}")
+            msg = f"unknown ion '{sp}': {e.args[0] if e.args else e}"
+            guesses = []
+            for cand in (sp.upper(), sp[:1].upper() + sp[1:].lower()):
+                try:
+                    if cand != sp and cand not in guesses and (_mol.parse_molecule(cand) or _el.parse_species(cand)):
+                        guesses.append(cand)
+                except KeyError:
+                    pass
+            if guesses:
+                msg += ". Write each element with a capital letter: did you mean " + " or ".join(guesses) + "?"
+            raise ValueError(msg)
         if mol is not None and self.mass is not None:
             raise ValueError("a molecular ion's mass comes from its atoms; leave 'mass' out")
+        if mol is not None:
+            n_atoms = sum(f.count for f in mol)
+            if n_atoms > MAX_ATOMS_PER_MOLECULE:
+                raise ValueError(f"'{sp}' has {n_atoms} atoms; STRATA takes molecules of up to "
+                                 f"{MAX_ATOMS_PER_MOLECULE} (bigger clusters break up together, which neither "
+                                 "STRATA nor SRIM models)")
+            parts = [(f.species, f.energy_keV, f.mass) for f in _mol.fragments(sp, self.energy_keV)]
+        else:
+            el, mass = _el.parse_species(sp)
+            parts = [(sp, self.energy_keV, self.mass or mass)]
+        for name, e_keV, m in parts:
+            what = f"each {name} atom gets {_fmt_energy(e_keV)}, which" if mol is not None else _fmt_energy(e_keV)
+            if e_keV * 1000.0 < MIN_EV_PER_ATOM:
+                raise ValueError(f"{what} is below {MIN_EV_PER_ATOM:g} eV, the lowest energy SRIM's physics holds "
+                                 "for (an atom that slow just sticks at the surface)")
+            if e_keV / m > MAX_KEV_PER_U:
+                raise ValueError(f"{what} is over 1 GeV per nucleon for {name}: the stopping tables end there, and "
+                                 "the collisions are no longer non-relativistic")
         return self
 
     @property
@@ -177,12 +276,12 @@ class Simulation(_Base):
             "ions-only = ion tracks without damage bookkeeping"
         ),
     )
-    ions: int = Field(10000, gt=0)
-    seed: int = Field(1, ge=0)
-    threads: int = Field(0, ge=0, description="0 = use all cores")
+    ions: int = Field(10000, gt=0, le=2_000_000_000)
+    seed: int = Field(1, ge=0, le=2**63 - 1)
+    threads: int = Field(0, ge=0, le=4096, description="0 = use all cores (more than four per core are not used)")
     flight_path: Literal["srim", "trim85", "poisson", "monolayer"] = "srim"
     tmin_eV: float = Field(
-        1.0, gt=0,
+        1.0, gt=0, le=1000,
         description="Minimum energy transfer that sets the free flight path of fast particles (TRIM-85 "
         "algorithm). 1 eV gives the best overall agreement with SRIM-2013 for light and heavy ions",
     )
@@ -195,7 +294,7 @@ class Simulation(_Base):
     stopping: Literal["srim13", "srim96"] = "srim13"
     ion_final_energy_eV: float = Field(1.0, gt=0)
     recoil_final_energy_eV: Optional[float] = Field(
-        None,
+        None, gt=0,
         description="Energy below which recoils stop. Default: 1 eV (cascade_model 'srim') "
         "or each atom's Ed (cascade_model 'lin2023')",
     )
@@ -219,16 +318,16 @@ class Simulation(_Base):
         ),
     )
     replacement_energy_eV: Optional[float] = Field(
-        None,
+        None, ge=0, le=1000,
         description="A like atom ending a collision below this energy takes the struck atom's "
         "site (replacement). Default: the recoil final energy ('srim') or Ed ('lin2023')",
     )
-    depth_bins: int = Field(100, ge=10, le=100000)
+    depth_bins: int = Field(100, ge=10, le=10000)
     nrt_ed: Literal["element", "average"] = "element"
-    lss_eps_const: float = 0.01014
-    lss_kd_const: float = 0.1334
-    max_recoils: int = Field(500_000, ge=1000)
-    max_sputter_records: int = Field(2_000_000, ge=0)
+    lss_eps_const: float = Field(0.01014, gt=0)
+    lss_kd_const: float = Field(0.1334, gt=0)
+    max_recoils: int = Field(500_000, ge=1000, le=100_000_000)
+    max_sputter_records: int = Field(2_000_000, ge=0, le=1_000_000_000)
 
 
 class Output(_Base):
@@ -240,6 +339,14 @@ class Output(_Base):
     fluence_cm2: Optional[float] = Field(
         None, gt=0, description="Ion fluence [ions/cm2]; adds concentration and dpa profiles"
     )
+
+    @field_validator("fluence_cm2")
+    @classmethod
+    def _fluence_limit(cls, v):
+        if v is not None and v > MAX_FLUENCE:
+            raise ValueError(f"{v:.3g} ions/cm² is above {MAX_FLUENCE:.0e}: far past any real implant (the implanted "
+                             "atoms would outnumber the target's many times over)")
+        return v
 
 
 class Job(_Base):
@@ -257,6 +364,21 @@ class Job(_Base):
         if isinstance(v, dict) and "layers" in v:
             return v["layers"]
         return v
+
+    @model_validator(mode="after")
+    def _limits(self):
+        if not self.target:
+            raise ValueError("the target has no layers")
+        if len(self.target) > MAX_LAYERS:
+            raise ValueError(f"{len(self.target)} layers: STRATA takes up to {MAX_LAYERS}")
+        n_atoms = sum(len(L.elements) for L in self.target)
+        if n_atoms > MAX_TARGET_ATOMS:
+            raise ValueError(f"{n_atoms} elements over all layers: STRATA takes up to {MAX_TARGET_ATOMS}")
+        lowest = min((f.energy_keV for f in self.ion.fragments()), default=self.ion.energy_keV) * 1000.0
+        if self.simulation.ion_final_energy_eV >= lowest:
+            raise ValueError(f"the ion's final energy ({self.simulation.ion_final_energy_eV:g} eV) must be below its "
+                             f"energy ({lowest:g} eV per atom), or it stops at once")
+        return self
 
     @model_validator(mode="after")
     def _auto_thickness(self):
@@ -284,9 +406,22 @@ class Job(_Base):
     def _title(self):
         if not self.title:
             names = " / ".join(L.name for L in self.target)
-            self.title = f"{self.ion.label} {self.ion.energy_keV:g} keV -> {names}"
+            e = self.ion.energy_keV
+            energy = f"{e / 1000:g} MeV" if e >= 10_000 else f"{e:g} keV"
+            self.title = f"{self.ion.label} {energy} -> {names}"
         return self
 
     @property
     def total_thickness_A(self) -> float:
         return sum(L.thickness_A for L in self.target)
+
+
+def with_changes(job: "Job", simulation: Optional[dict] = None, output: Optional[dict] = None) -> "Job":
+    """The job with some simulation or output settings changed, checked like a new job (model_copy would
+    let an out-of-range value such as a negative ion count straight through to the engine)."""
+    d = job.model_dump(mode="json", exclude_none=True)
+    if simulation:
+        d["simulation"] = {**d.get("simulation", {}), **simulation}
+    if output:
+        d["output"] = {**d.get("output", {}), **output}
+    return Job.model_validate(d)

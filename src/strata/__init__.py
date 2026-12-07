@@ -16,7 +16,7 @@ Quick start::
 
 from __future__ import annotations
 
-__version__ = "0.5.2"
+__version__ = "0.6.0"
 
 from . import diagnostics  # noqa: E402,F401  (first: with recording on, it times every import after it)
 from .model import Element, Ion, Job, Layer, Output, Simulation  # noqa: E402
@@ -35,12 +35,13 @@ def run(job, progress=None, stop_event=None, live=None):
     each kind of atom is simulated with its share of the energy, ``simulation.ions`` molecules.
     """
     from .core.prepare import prepare
-    from .core.runner import run_prepared
+    from .core.runner import check_memory, run_prepared
     from .io import load_job
     from .results import Results
 
     if not isinstance(job, Job):
         job = load_job(job)
+    check_memory(job)  # before anything is allocated: running out part-way can freeze the computer
     if job.ion.is_molecule:
         from .molecule import run_molecular
 

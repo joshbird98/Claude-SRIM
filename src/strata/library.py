@@ -140,7 +140,23 @@ def ion_label(job) -> str:
     return job.ion.label
 
 
-def run_folder_name(job, when=None, label: Optional[str] = None, kind: str = "run", batch_title: str = "") -> str:
+MAX_PATH = 259  # Windows, unless long paths have been switched on for the whole computer
+INNER_PATH = 64  # the longest path inside a run's folder: runs/<a batch run>/srim/TRANSMIT.txt
+
+
+def name_limits(root) -> tuple:
+    """Longest (project, experiment, run) folder names under this library folder, so that every file of a run
+    stays within Windows' 260-character path limit even in a deep folder such as a OneDrive one. (The full
+    names are kept in each folder's .json file; only the folder names are shortened.)"""
+    room = MAX_PATH - len(str(Path(root).absolute())) - INNER_PATH - 3 - 3  # 3 separators, a "_2" suffix
+    if room >= 144:
+        return 40, 40, 64
+    f = max(room, 72) / 144
+    return max(12, int(40 * f)), max(12, int(40 * f)), max(24, int(64 * f))
+
+
+def run_folder_name(job, when=None, label: Optional[str] = None, kind: str = "run", batch_title: str = "",
+                    n: int = 64) -> str:
     when = when or _dt.datetime.now()
     stamp = when.strftime("%Y-%m-%d_%H%M")
     if kind == "batch":
@@ -153,7 +169,7 @@ def run_folder_name(job, when=None, label: Optional[str] = None, kind: str = "ru
         desc += f"_{target}_{_MODE_SHORT.get(job.simulation.mode, job.simulation.mode)}"
         if label:
             desc += "_" + _slug(label, 40)
-    return safe_name(f"{stamp}_{desc}", 120)
+    return safe_name(f"{stamp}_{desc}", n)
 
 
 def _unique(path: Path) -> Path:
@@ -177,6 +193,39 @@ def read_json(path: Path) -> dict:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+_TEXT = ("name", "kind", "title", "notes", "created", "modified", "status", "project", "experiment", "ion", "target", "mode",
+         "id", "label", "strata_version")
+_NUMBER = ("energy_keV", "angle_deg", "fluence_cm2", "elapsed_s", "ions", "ions_done", "threads", "n_runs",
+           "planned_runs")
+
+
+def read_meta(path: Path) -> dict:
+    """A library .json file, with every field the library reads in the type it expects: a file edited by
+    hand or cut short (a crash while it was written) must not stop the whole library from opening."""
+    m = read_json(path)
+    if not isinstance(m, dict):
+        return {}
+    for k in _TEXT:
+        if k in m and not isinstance(m[k], str):
+            m[k] = "" if m[k] is None else str(m[k])
+    for k in _NUMBER:
+        if k in m and (isinstance(m[k], bool) or not isinstance(m[k], (int, float))):
+            try:
+                m[k] = float(m[k]) if m[k] is not None else None
+            except (TypeError, ValueError):
+                m[k] = None
+    for k in ("tags", "layers", "files", "energies_keV", "runs"):
+        if k in m and not isinstance(m[k], list):
+            m[k] = []
+    m["tags"] = [str(t) for t in m.get("tags", [])]
+    m["layers"] = [str(t) for t in m.get("layers", [])]
+    m["runs"] = [r for r in m.get("runs", []) if isinstance(r, dict)]
+    for k in ("results", "parameters"):
+        if k in m and not isinstance(m[k], dict):
+            m[k] = {}
+    return m
 
 
 def write_json(path: Path, data: dict) -> None:
@@ -287,15 +336,15 @@ class Library:
         for pdir in sorted(self._dirs(self.root), key=lambda p: p.name.lower()):
             if pdir.name == DELETED:
                 continue
-            pm = read_json(pdir / PROJECT_META)
+            pm = read_meta(pdir / PROJECT_META)
             proj = Project(pm.get("name") or pdir.name, pdir, pm.get("notes", ""), pm.get("created", ""))
             for edir in sorted(self._dirs(pdir), key=lambda p: p.name.lower()):
-                em = read_json(edir / EXPERIMENT_META)
+                em = read_meta(edir / EXPERIMENT_META)
                 if not em and (edir / RUN_META).exists():
                     continue  # a run directly in a project folder is not part of the layout
                 exp = Experiment(em.get("name") or edir.name, edir, em.get("notes", ""), em.get("created", ""))
                 for rdir in self._dirs(edir) if entries else ():
-                    rm = read_json(rdir / RUN_META)
+                    rm = read_meta(rdir / RUN_META)
                     if rm:
                         exp.entries.append(Entry(rdir, rm, proj.name, exp.name))
                 exp.entries.sort(key=lambda e: e.created, reverse=True)
@@ -304,7 +353,7 @@ class Library:
         ddir = self.root / DELETED
         if entries and ddir.exists():
             for meta_path in ddir.rglob(RUN_META):
-                rm = read_json(meta_path)
+                rm = read_meta(meta_path)
                 if rm and not any(p.name == "runs" for p in meta_path.parents if ddir in p.parents):
                     self.deleted.append(Entry(meta_path.parent, rm, rm.get("project", ""), rm.get("experiment", "")))
         return self
@@ -349,7 +398,7 @@ class Library:
         p = self.project(name)
         if p is not None:
             return p.path
-        path = self.root / safe_name(name)
+        path = self.root / safe_name(name, name_limits(self.root)[0])
         path.mkdir(parents=True, exist_ok=True)
         meta = read_json(path / PROJECT_META)
         if not meta:
@@ -363,7 +412,7 @@ class Library:
         if x is not None:
             return x.path
         ppath = self.ensure_project(project)
-        path = ppath / safe_name(name)
+        path = ppath / safe_name(name, name_limits(self.root)[1])
         path.mkdir(parents=True, exist_ok=True)
         if not read_json(path / EXPERIMENT_META):
             write_json(path / EXPERIMENT_META, {"name": name, "notes": notes, "created": _now()})
@@ -376,7 +425,8 @@ class Library:
         project = project.strip() or DEFAULT_PROJECT
         experiment = experiment.strip() or DEFAULT_EXPERIMENT
         edir = self.ensure_experiment(project, experiment)
-        path = _unique(edir / run_folder_name(job, label=label, kind=kind, batch_title=batch_title))
+        path = _unique(edir / run_folder_name(job, label=label, kind=kind, batch_title=batch_title,
+                                              n=name_limits(self.root)[2]))
         path.mkdir(parents=True)
         return path
 

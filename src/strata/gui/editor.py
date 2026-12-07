@@ -46,7 +46,7 @@ ADVANCED = [
      [("srim", "SRIM"), ("trim85", "TRIM-85"), ("poisson", "Poisson"), ("monolayer", "Monolayer")]),
     ("tmin_eV", "Minimum energy transfer", "number", (0.001, 1000.0, " eV")),
     ("ion_final_energy_eV", "Final energy of the ion", "number", (0.01, 1e6, " eV")),
-    ("depth_bins", "Depth intervals", "int", (10, 100000)),
+    ("depth_bins", "Depth intervals", "int", (10, 10000)),
     ("cascade_model", "Cascade model", "choice", [("srim", "SRIM-2013"), ("lin2023", "Lin et al. 2023 (Ed)")]),
     ("sputter_model", "Sputter model", "choice",
      [("srim", "SRIM-2013"), ("bca", "BCA (full bookkeeping)"), ("displaced", "Displaced atoms only")]),
@@ -62,32 +62,23 @@ class JobError(ValueError):
     pass
 
 
+def _ion_problem(text: str) -> str:
+    """Why an ion name cannot be read, with the job's own suggestions (did you mean CO2?)."""
+    try:
+        Job.model_validate({"ion": {"species": text, "energy_keV": 100}, "target": [
+            {"name": "Si", "thickness": "100 nm", "elements": [{"element": "Si"}]}]})
+    except Exception as e:
+        msg = friendly_error(e).splitlines()[0]
+        msg = msg.split(": ", 1)[1] if msg.startswith("ion: ") else msg
+        return msg[:1].upper() + msg[1:]
+    return "Unknown element or isotope"
+
+
 def friendly_error(err) -> str:
     """Turn a pydantic ValidationError into short readable lines."""
-    try:
-        errors = err.errors()
-    except AttributeError:
-        return str(err)
-    lines = []
-    for e in errors:
-        loc = list(e.get("loc", ()))
-        where = []
-        i = 0
-        while i < len(loc):
-            k = loc[i]
-            if k == "target" and i + 1 < len(loc) and isinstance(loc[i + 1], int):
-                where.append(f"layer {loc[i + 1] + 1}")
-                i += 2
-                continue
-            if k == "elements" and i + 1 < len(loc) and isinstance(loc[i + 1], int):
-                where.append(f"element {loc[i + 1] + 1}")
-                i += 2
-                continue
-            where.append(str(k).replace("_", " "))
-            i += 1
-        msg = str(e.get("msg", "")).replace("Value error, ", "")
-        lines.append(f"{' › '.join(where)}: {msg}" if where else msg)
-    return "\n".join(lines)
+    from ..model import describe_errors
+
+    return describe_errors(err)
 
 
 # ----------------------------------------------------------------------------- composition helpers
@@ -930,15 +921,24 @@ class JobEditor(QWidget):
         return [t.strip() for t in self.tags.text().split(",") if t.strip()]
 
     def _species_changed(self, *_):
-        t = self.species.text().strip()
         from .. import molecule as _mol
+        from ..model import check_ion_name, clean_ion_name
 
+        t = clean_ion_name(self.species.text())
+        try:
+            if t:
+                check_ion_name(t)
+        except ValueError as e:  # a lowercase p, an ion's charge: say what to type instead
+            self.species_info.setObjectName("Error")
+            self.species_info.setText(str(e)[:1].upper() + str(e)[1:])
+            self.species_info.style().unpolish(self.species_info)
+            self.species_info.style().polish(self.species_info)
+            return
         try:
             mol = _mol.parse_molecule(t)
-        except KeyError as e:
-            mol = None
+        except KeyError:
             self.species_info.setObjectName("Error")
-            self.species_info.setText(f"Unknown element or isotope in the formula ({e.args[0] if e.args else ''})")
+            self.species_info.setText(_ion_problem(t))
             self.species_info.style().unpolish(self.species_info)
             self.species_info.style().polish(self.species_info)
             return
@@ -953,7 +953,7 @@ class JobEditor(QWidget):
             el, mass = E.parse_species(t)
         except Exception:
             self.species_info.setObjectName("Error")
-            self.species_info.setText("Unknown element or isotope" if t else "Type an element, e.g. B or Si-28")
+            self.species_info.setText(_ion_problem(t) if t else "Type an element, e.g. B or Si-28")
         else:
             iso = re.search(r"\d+", t)
             name = el.name.capitalize() + (f"-{iso.group()}" if iso else "")
@@ -1101,15 +1101,7 @@ class JobEditor(QWidget):
         for field, (kind, w) in self.adv.items():
             if kind == "optional" and not w.ok():
                 raise JobError(f"{field.replace('_', ' ')}: not a number")
-        from .. import molecule as _mol
-
-        sp = self.species.text().strip()
-        try:
-            if not _mol.is_molecule(sp):
-                E.parse_species(sp)
-        except Exception:
-            raise JobError(f"Ion: unknown element, isotope or molecule '{sp}'")
-        try:
+        try:  # the job's own checks say what is wrong with the ion and how to write it
             return Job.model_validate(copy.deepcopy(self.to_dict()))
         except Exception as e:  # pydantic.ValidationError or ValueError
             raise JobError(friendly_error(e))

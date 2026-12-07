@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
@@ -11,7 +12,7 @@ import numpy as np
 
 from .. import diagnostics as D
 from . import kernel as K
-from .prepare import Prepared
+from .prepare import E_GRID_MIN, GRID_PER_DECADE, Prepared
 
 _compile_lock = threading.Lock()
 
@@ -25,7 +26,7 @@ def _call(prep: Prepared, i0, i1, seed, tally, scal, ion_rec, stack, sput_buf, s
         a["E0"], a["cos_a"], a["sin_a"],
         a["layer_x1"], a["layer_N"], a["layer_pmax0"], a["layer_ls0"], a["layer_atom_start"], a["layer_atom_n"],
         a["atom_Z"], a["atom_M"], a["atom_Ed"], a["atom_El"], a["atom_Es"], a["atom_cumfrac"],
-        a["sp_Z"],
+        a["sp_Z"], a["sp_row"],
         a["pair_a"], a["pair_f"], a["pair_gamma"], a["pair_mr"],
         a["fp_a"], a["fp_f"], a["fp_epsdg"],
         a["se_tab"], a["om_tab"], a["lnE0"], a["inv_dlnE"], a["nE"],
@@ -58,6 +59,82 @@ class RunData:
 
 def default_threads() -> int:
     return max(1, os.cpu_count() or 1)
+
+
+def effective_threads(requested: int, n_ions: int) -> int:
+    """Threads a run uses: all cores for 0, never more than four per core (each one keeps its own buffers)
+    nor more than there are ions."""
+    cores = default_threads()
+    return max(1, min(requested or cores, 4 * cores, n_ions))
+
+
+# Bytes per ion record at the peak of a run: the record itself (8 doubles), the stopped ions' coordinates
+# for the statistics, and the single-precision copy written to the library.
+BYTES_PER_ION = 64 + 40 + 32
+
+
+def memory_estimate(job) -> dict:
+    """What a run needs in memory at its peak, in bytes, by part: {'ions', 'stacks', 'sputter', 'tallies',
+    'tables', 'total'}. An estimate (within a few tens of percent), not counting the program itself."""
+    sim = job.simulation
+    frags = job.ion.fragments()
+    atoms_per_ion = sum(f.count for f in frags) if frags else 1
+    biggest = max((f.count for f in frags), default=1)  # the fragments run one after another
+    threads = effective_threads(sim.threads, sim.ions * biggest)
+    n_atoms = sum(len(L.elements) for L in job.target)
+    n_rows = K.N_FIXED_ROWS + K.ROWS_PER_ATOM * n_atoms
+    kinds = len({e.element for L in job.target for e in L.elements}) + atoms_per_ion
+    e_max = max((f.energy_keV for f in frags), default=job.ion.energy_keV) * 1000.0
+    n_e = int(math.log10(max(e_max * 1.05, 100.0) / E_GRID_MIN) * GRID_PER_DECADE) + 2
+    cascade = sim.mode in ("full", "monolayer")
+    parts = {
+        "ions": sim.ions * atoms_per_ion * BYTES_PER_ION,
+        "stacks": threads * sim.max_recoils * K.STACK_COLS * 8 if cascade else 0,
+        "sputter": max(1000 * threads, sim.max_sputter_records) * 8 * 8 if cascade else 0,
+        "tallies": (3 * threads + 2) * n_rows * sim.depth_bins * 8,
+        "tables": 2 * kinds * len(job.target) * n_e * 8,
+    }
+    parts["total"] = sum(parts.values())
+    return parts
+
+
+class RunTooBig(MemoryError):
+    """A run would need more memory than the computer has."""
+
+
+def _bytes(b) -> str:
+    return f"{b / 1024:.0f} kB" if b >= 10_000 else f"{b} bytes"
+
+
+def _gb(b) -> str:
+    return f"{b / 2**30:.1f} GB" if b >= 2**30 else f"{b / 2**20:.0f} MB"
+
+
+def check_memory(job, fraction: float = 0.9) -> dict:
+    """Raise RunTooBig (with what to change) if the run would need more than ``fraction`` of the computer's
+    memory; returns the estimate otherwise. Used before every run: running out of memory part-way through
+    can freeze the whole computer while it pages, or end with a crash and nothing saved."""
+    est = memory_estimate(job)
+    total, _ = D.memory_info()
+    if total and est["total"] > fraction * total:
+        sim = job.simulation
+        advice = {
+            "ions": "Use fewer {}: each needs about {} here. For more statistics, run it several times with "
+                    "different seeds instead".format("molecules" if job.ion.is_molecule else "ions",
+                                                     _bytes(est["ions"] // max(sim.ions, 1))),
+            "stacks": f"Lower the cascade stack size (simulation.max_recoils, now {sim.max_recoils:,}): each thread "
+                      "keeps a stack that big",
+            "sputter": f"Lower the number of sputtered atoms recorded (simulation.max_sputter_records, now "
+                       f"{sim.max_sputter_records:,})",
+            "tallies": f"Use fewer depth intervals (now {sim.depth_bins:,}) or fewer threads",
+            "tables": "Use fewer layers",
+        }[max((k for k in est if k != "total"), key=est.get)]
+        raise RunTooBig(f"This run would need about {_gb(est['total'])} of memory, but the computer has "
+                        f"{_gb(total)}. {advice}.")
+    return est
+
+
+LIVE_MAX_IONS = 200_000  # ion records in a live preview (the depth profiles always use every finished ion)
 
 
 class LiveTally:
@@ -113,9 +190,15 @@ class LiveTally:
         data = RunData(prep, 0, self.threads)
         data.tally = sum(t.copy() for t in tallies)
         data.scal = sum(c.copy() for c in scalars)
-        mask = completed.copy()
-        data.ion_rec = rec[mask].copy()
-        data.n_ions = int(mask.sum())
+        n = completed.size
+        step = max(1, n // LIVE_MAX_IONS)
+        if step == 1:
+            data.ion_rec = rec[completed.copy()].copy()
+        else:  # a big run: an even sample of the finished ions is plenty for a preview, and copying every
+            # record (64 bytes an ion) several times a second would double the run's memory
+            pick = np.arange(0, n, step)
+            data.ion_rec = rec[pick[completed[pick]]].copy()
+        data.n_ions = int(completed.sum())
         data.n_chunks = 2
         data.elapsed_s = time.time() - self.t0
         return data
@@ -125,8 +208,7 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None, live=None) -> R
     global _compiled
     sim = prep.job.simulation
     n = sim.ions
-    threads = sim.threads or default_threads()
-    threads = max(1, min(threads, n))
+    threads = effective_threads(sim.threads, n)
     nb = prep.arrays["nbins"]
 
     # Compile once (single-threaded) before fanning out.
@@ -149,7 +231,11 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None, live=None) -> R
     done = [0]
     completed = np.zeros(n, dtype=bool)
     t0 = time.time()
-    sput_cap = max(1000, sim.max_sputter_records // threads)
+    # Recoils are followed (and can be sputtered) only with full cascades: quick and ions-only runs need no
+    # recoil stack or sputter records (a stack is ~36 MB per thread at the default size)
+    cascade = sim.mode in ("full", "monolayer")
+    stack_rows = sim.max_recoils if cascade else 16
+    sput_cap = max(1000, sim.max_sputter_records // threads) if cascade else 16
     if live is not None:
         live._attach(prep, data, completed, n, threads)
 
@@ -161,7 +247,7 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None, live=None) -> R
         cscal = np.zeros(prep.n_scalars)
         tot_sq = np.zeros(prep.n_rows)
         scal_sq = np.zeros(prep.n_scalars)
-        stack = np.zeros((sim.max_recoils, K.STACK_COLS))
+        stack = np.zeros((stack_rows, K.STACK_COLS))
         if live is not None:
             live._register(tally, scal)
         sput_buf = np.zeros((sput_cap, 8))

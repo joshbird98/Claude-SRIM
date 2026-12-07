@@ -544,9 +544,15 @@ def just_closed(picker) -> bool:
 def ion_texts(sp: str, energy_keV: float, mass: float) -> tuple:
     """(big, small, error) for the ion box."""
     from .. import molecule
+    from ..model import check_ion_name, clean_ion_name
 
+    sp = clean_ion_name(sp)
     if not sp:
         return "?", "click to choose", True
+    try:
+        check_ion_name(sp)
+    except ValueError:
+        return sp, "proton (H) or phosphorus (P)?" if sp == "p" else "leave out the charge", True
     try:
         mol = molecule.parse_molecule(sp)
     except KeyError:
@@ -571,7 +577,9 @@ def ion_texts(sp: str, energy_keV: float, mass: float) -> tuple:
 def ion_parts(sp: str, energy_keV: float, mass: float) -> dict:
     """What the ion box shows: the chip (symbol or formula, its element, Z) and the two lines beside it."""
     from .. import molecule
+    from ..model import clean_ion_name
 
+    sp = clean_ion_name(sp)
     big, small, err = ion_texts(sp, energy_keV, mass)
     if err:
         return {"chip": big if sp else "?", "z": 0, "number": "", "error": True,

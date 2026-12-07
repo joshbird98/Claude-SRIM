@@ -505,6 +505,8 @@ class ResultsView(QWidget):
     def series_for(self, res, view):
         import numpy as np
 
+        from ..results import atom_groups, summed_profile  # here: loading it loads the engine (see the top)
+
         f = UNITS[self._unit]
         u = self._unit
         depth = res.depth_A / f
@@ -551,24 +553,21 @@ class ResultsView(QWidget):
                 sub = "Kinchin-Pease estimate (SRIM's quick calculation)"
             else:
                 tot = None
-                for k in range(len(res.atoms)):
-                    lab = res.atom_label(k)
-                    p = res.profile(f"vacancies_{lab}")
-                    add(f"{atom_name(res, k)} vacancies", p, f)
+                for sym, ks in atom_groups(res):  # per atom, or per element for many layers
+                    p = summed_profile(res, "vacancies", ks)
+                    add(f"{sym or atom_name(res, ks[0])} vacancies", p, f)
                     tot = p.values if tot is None else tot + p.values
                 if len(res.atoms) > 1:
                     out.append({"name": "All vacancies", "x": depth, "y": tot * f, "err": None, "color": cat(len(out))})
                 sub = "from the full collision cascades"
             return out, f"Vacancies / ({u} · {per})", "Vacancies", sub
         if view == "repl":
-            for k in range(len(res.atoms)):
-                lab = res.atom_label(k)
-                add(f"{atom_name(res, k)} replacements", res.profile(f"replacements_{lab}"), f)
+            for sym, ks in atom_groups(res):
+                add(f"{sym or atom_name(res, ks[0])} replacements", summed_profile(res, "replacements", ks), f)
             return out, f"Replacements / ({u} · {per})", "Replacement collisions", "a moving atom takes the place of a like atom"
         if view == "recoils":
-            for k in range(len(res.atoms)):
-                lab = res.atom_label(k)
-                add(f"{atom_name(res, k)} at rest", res.profile(f"recoils_at_rest_{lab}"))
+            for sym, ks in atom_groups(res):
+                add(f"{sym or atom_name(res, ks[0])} at rest", summed_profile(res, "recoils_at_rest", ks))
             return (out, f"(atoms/cm³) / ({per}s/cm²)", "Recoils at rest",
                     "displaced target atoms where they stop (interstitials)")
         if view == "dpa":

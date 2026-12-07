@@ -51,8 +51,32 @@ SRIM's tables. `bca` follows them with full energy bookkeeping (as TRIM.SP and S
 ## Reproducibility
 
 Each ion history has its own random-number stream, derived from the run seed and the ion's
-index. The same job therefore gives bit-identical results on 1 or 32 cores, and results can be
-extended later by running more ions.
+index. The same job therefore follows exactly the same ion histories on 1 or 32 cores, and
+results can be extended later by running more ions. (Summed profiles can differ in the last
+digit or so, because the cores add their parts up in whatever order they finish.)
+
+## Limits STRATA checks
+
+Before a run starts, STRATA refuses settings where the physics, or the computer, would give
+out, and says what to change:
+
+- **Energy per atom from 10 eV to 1 GeV per nucleon.** 10 eV is SRIM's own lower limit (an atom
+  that slow sticks at the surface); the stopping tables end at 1 GeV per nucleon, where
+  collisions are no longer non-relativistic. For a molecule this applies to each atom's share.
+- **Molecules of up to 100 atoms** (bigger clusters break up together, which is not modelled),
+  **targets of up to 1000 layers** and 2000 elements over all layers.
+- **Memory.** A run needs about 136 bytes per ion (per atom of a molecule), plus buffers for
+  full cascades. If that is more than the computer has, STRATA says so before starting instead
+  of running out part-way; the desktop app also asks before a run that would take most of it.
+- **Settings that would break the engine**: final energies of zero or below, a replacement
+  energy above 1000 eV, seeds beyond 2⁶³−1, more than 10,000 depth intervals, fluences above
+  10²⁰ /cm².
+- **Ion names that would be misread**: `p` (proton or phosphorus?) and charges (`Si-`, `N2+`:
+  leave the charge out, as SRIM does). `proton`, `alpha`, `deuteron` and `triton` are accepted.
+
+It also warns, with the results, when a fluence takes them past what a static target can
+describe: when the implanted atoms reach more than 10 % of the target's atoms at the peak, or
+when sputtering at that fluence would remove a good part of the implanted layer.
 
 ## Known limitations
 

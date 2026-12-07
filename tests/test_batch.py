@@ -111,3 +111,61 @@ def test_batch_from_a_dict_with_callbacks_and_stop(tmp_path):
     res = run_batch(src, tmp_path / "s", formats=["json"], stop_event=stop,
                     on_run_done=lambda i, n, run: stop.set())
     assert len(res.runs) == 1 and res.planned == 3
+
+
+def test_batch_writes_each_run_while_the_next_simulates(tmp_path):
+    import threading
+
+    from strata.batch import run_batch
+
+    src = {"ion": {"species": "B", "energy_keV": 10},
+           "target": [{"name": "Si", "thickness": "auto", "elements": [{"element": "Si"}]}],
+           "simulation": {"mode": "quick", "ions": 200},
+           "sweep": {"parameters": {"ion.energy_keV": [5, 10, 20, 40]}}}
+    events, lock = [], threading.Lock()
+
+    def note(kind):
+        def f(i, n, run):
+            with lock:
+                events.append((kind, i, threading.current_thread().name, run.get("saved")))
+        return f
+
+    status = []
+    res = run_batch(src, tmp_path / "b", formats=["json", "csv", "report"], on_run_done=note("done"),
+                    on_run_saved=note("saved"), on_status=status.append)
+    assert [i for k, i, *_ in events if k == "done"] == [1, 2, 3, 4]
+    assert [i for k, i, *_ in events if k == "saved"] == [1, 2, 3, 4]
+    for kind, i, thread, saved in events:  # simulated in the batch's thread, written in the writer's
+        assert saved is (kind == "saved") and (thread == "strata-batch-save") is (kind == "saved")
+    assert events.index(("saved", 4, "strata-batch-save", True)) > events.index(("done", 4, "MainThread", False))
+    for r in res.runs:
+        assert r["saved"] and (tmp_path / "b" / r["folder"] / "summary.json").is_file()
+        assert (tmp_path / "b" / r["report"]).is_file()
+    assert status[-1].startswith("Writing the batch summary")
+    summary = json.loads((tmp_path / "b" / "batch_summary.json").read_text())
+    assert all("saved" not in r and "profile" not in r for r in summary["runs"])
+
+
+def test_batch_write_error_stops_the_batch(tmp_path, monkeypatch):
+    import strata.output
+
+    from strata.batch import run_batch
+
+    real = strata.output.write_outputs
+    calls = []
+
+    def flaky(res, outdir, *a, **k):
+        calls.append(outdir)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real(res, outdir, *a, **k)
+
+    monkeypatch.setattr(strata.output, "write_outputs", flaky)
+    src = {"ion": {"species": "B", "energy_keV": 10},
+           "target": [{"name": "Si", "thickness": "auto", "elements": [{"element": "Si"}]}],
+           "simulation": {"mode": "quick", "ions": 100},
+           "sweep": {"parameters": {"ion.energy_keV": [5, 10, 20, 40, 80]}}}
+    with pytest.raises(OSError, match="disk full"):
+        run_batch(src, tmp_path / "b", formats=["json"])
+    assert (calls[0] / "summary.json").is_file()  # the run before the failure is written
+    assert len(calls) < 5  # and the batch did not go on to the end

@@ -412,7 +412,9 @@ def _cpu_name() -> str:
     return platform.processor() or platform.machine()
 
 
-def _ram_gb() -> float | None:
+def memory_info() -> tuple:
+    """(total, available) physical memory in bytes; either may be None where it cannot be read."""
+    total = avail = None
     try:
         if sys.platform == "win32":
             import ctypes
@@ -428,13 +430,23 @@ def _ram_gb() -> float | None:
             m.dwLength = ctypes.sizeof(MS)
             ctypes.windll.kernel32.GlobalMemoryStatusEx.argtypes = [ctypes.POINTER(MS)]
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-            return m.ullTotalPhys / 2**30
+            return int(m.ullTotalPhys), int(m.ullAvailPhys)
         if sys.platform.startswith("linux"):
+            info = {}
             with open("/proc/meminfo") as f:
-                return int(f.readline().split()[1]) / 2**20
+                for line in f:
+                    k, _, v = line.partition(":")
+                    info[k] = int(v.split()[0]) * 1024
+            return info.get("MemTotal"), info.get("MemAvailable")
+        total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")  # macOS and other Unixes
     except Exception:
         pass
-    return None
+    return total, avail
+
+
+def _ram_gb() -> float | None:
+    total, _ = memory_info()
+    return total / 2**30 if total else None
 
 
 def system_info() -> dict:

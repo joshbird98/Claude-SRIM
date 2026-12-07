@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -186,6 +187,7 @@ class MainWindow(QMainWindow):
         self.worker.status.connect(self._status)
         self.worker.progress.connect(self._progress)
         self.worker.computed.connect(self._run_computed)
+        self.worker.nothing.connect(self._run_nothing)
         self.worker.saved.connect(self._run_saved)
         self.worker.save_failed.connect(self._save_failed)
         self.worker.failed.connect(self._run_failed)
@@ -195,6 +197,8 @@ class MainWindow(QMainWindow):
         self.bworker.progress.connect(self._progress)
         self.bworker.run_started.connect(self._batch_run_started)
         self.bworker.run_done.connect(self._batch_run_done)
+        self.bworker.run_saved.connect(lambda i, n, run: self.batch.run_saved(i, n, run))
+        self.bworker.stage.connect(self._batch_stage)
         self.bworker.finished.connect(self._batch_finished)
         self.bworker.failed.connect(self._batch_failed)
         self.timer = QTimer(self)
@@ -639,12 +643,15 @@ class MainWindow(QMainWindow):
                 return
             self.worker.stop()
             self.bworker.stop()
-        if self.worker.saving():
-            self._status("Finishing saving the last run…")
+        if self.worker.busy() or self.worker.saving() or self.bworker.busy():
+            # the run stops at its next few ions; then its files, and a batch's finished runs, are written:
+            # quitting before that would leave half-written files in the library
+            self._status("Finishing writing the files…")
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
                 t_end = time.monotonic() + 120
-                while self.worker.saving() and time.monotonic() < t_end:
+                while ((self.worker.busy() or self.worker.saving() or self.bworker.busy())
+                       and time.monotonic() < t_end):
                     QApplication.processEvents()
                     time.sleep(0.02)
             finally:
@@ -780,9 +787,20 @@ class MainWindow(QMainWindow):
                 data = load_job(path).model_dump(mode="json", exclude_none=True)
                 data.pop("title", None)
         except Exception as e:
-            QMessageBox.warning(self, "Cannot open the file", f"{path.name}:\n{e}")
+            QMessageBox.warning(self, "Cannot open the file", f"{path.name}:\n{friendly_error(e)}")
             return
+        problems = None
+        try:  # checked as written, before the fields round values into their own ranges
+            from ..model import Job
+
+            Job.model_validate(copy.deepcopy(data))
+        except Exception as e:
+            problems = friendly_error(e)
         self.editor.set_dict(data)
+        if problems:
+            QMessageBox.warning(self, "Check the setup", f"{path.name} has settings STRATA cannot use as they are:\n\n"
+                                f"{problems}\n\nThe fields show the nearest values they allow; check them before "
+                                "running.")
         in_library = (path.parent / L.RUN_META).exists()
         self.path = path if not (path.name.lower().endswith(".in") or in_library) else None
         self.file_has_sweep = bool(sweep)
@@ -883,6 +901,8 @@ class MainWindow(QMainWindow):
         except JobError as e:
             QMessageBox.warning(self, "Check the setup", str(e))
             return
+        if not self._memory_ok([job]):
+            return
         save_dir, meta = None, None
         if self.editor.autosave.isChecked():
             project, experiment = self.editor.library_place()
@@ -909,6 +929,30 @@ class MainWindow(QMainWindow):
         self.results.show_starting(job)
         self.show_page("Results")
         self._log(f"Run: {job.title}, {job.simulation.ions:,} ions, {job.simulation.mode} mode")
+
+    def _memory_ok(self, jobs) -> bool:
+        """Before starting: refuse a run the computer cannot hold, and ask before one that takes most of its
+        memory (running out part-way can freeze the whole computer, or end in a crash with nothing saved)."""
+        from ..core.runner import RunTooBig, _gb, check_memory
+
+        biggest = None
+        for job in jobs:
+            try:
+                est = check_memory(job)
+            except RunTooBig as e:
+                QMessageBox.warning(self, "Too big for this computer", str(e))
+                return False
+            if biggest is None or est["total"] > biggest[0]:
+                biggest = (est["total"], job)
+        total, avail = D.memory_info()
+        need = biggest[0] if biggest else 0
+        if total and (need > 0.5 * total or (avail and need > avail)):
+            free = f", {_gb(avail)} free now" if avail else ""
+            ans = QMessageBox.question(
+                self, "A big run", f"This run needs about {_gb(need)} of memory (the computer has {_gb(total)}{free}). "
+                "Other programs may slow down while it runs. Start it?")
+            return ans == QMessageBox.StandardButton.Yes
+        return True
 
     def stop(self):
         self.worker.stop()
@@ -948,6 +992,13 @@ class MainWindow(QMainWindow):
         base = 400 if live.total <= 200_000 else 1000
         self.timer.setInterval(int(min(5000, max(base, 6000 * took))))
 
+    def _run_nothing(self):
+        self._set_running(False)
+        self.results.clear()
+        self.results.heading.setText("Stopped before any ion finished")
+        self.results.subheading.setText("Nothing to show or save. Run again for results.")
+        self._status("Stopped before any ion finished: nothing to show or save")
+
     def _run_computed(self, res):
         """The last ion is done: show the results now; the files are written in the background."""
         D.mark("run: results handed over")
@@ -962,7 +1013,9 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(250, self.worker.results_drawn)  # once it is painted, the files are written
         s = res.summary()
         rp = s["projected_range_A"]
-        if getattr(res, "is_molecular", False):
+        if res.n_ions == 0:
+            msg = "Stopped before any ion finished: nothing to show or save"
+        elif getattr(res, "is_molecular", False):
             parts = ", ".join(f"{f['species']} {f['projected_range_A'] / 10:,.4g} nm" for f in s["fragments"]
                               if f["projected_range_A"] == f["projected_range_A"])
             msg = f"Done: {res.n_molecules:,} molecules in {res.elapsed_s:,.1f} s. Projected ranges: {parts}"
@@ -1181,6 +1234,8 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "Check the batch", friendly_error(e))
             return
+        if not self._memory_ok([job for _, job in plan]):
+            return
         from ..batch import _batch_title
 
         project, experiment = self.editor.library_place()
@@ -1211,13 +1266,23 @@ class MainWindow(QMainWindow):
         rp = run["metrics"].get("rp_nm")
         self._log(f"        done in {run['time_s']:.1f} s" + (f"; projected range {rp:,.4g} nm" if rp else ""))
 
+    def _batch_stage(self, text):
+        """After the last run: the files still being written, instead of a full bar that seems stuck."""
+        self.batch.stage(text)
+        self.msg.setText(text)
+        self.rate.setText("")
+        self.bar.setRange(0, 0)  # a busy bar: no ions left to count
+        self._log("        " + text)
+
     def _batch_finished(self, batch):
+        self.bar.setRange(0, 1000)
         self._set_running(False)
         self.batch.finished(batch, time.time() - self._t_batch)
         self._status(self.batch.state.text())
         self._refresh_library(select=batch.outdir if batch.runs else None)
 
     def _batch_failed(self, tb):
+        self.bar.setRange(0, 1000)
         self._set_running(False)
         self.batch.failed()
         self._log(tb)

@@ -23,7 +23,9 @@ import csv
 import itertools
 import json
 import math
+import queue
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
@@ -172,8 +174,8 @@ def _short(path: str, v) -> str:
 
 def run_id(i: int, params: dict) -> str:
     desc = "_".join(_short(k, v) for k, v in params.items())
-    desc = re.sub(r"[^A-Za-z0-9_.+-]+", "-", desc)[:60]
-    return f"{i:03d}_{desc}" if desc else f"{i:03d}"
+    desc = re.sub(r"[^A-Za-z0-9_.+-]+", "-", desc)[:36].rstrip("-.")  # short: inside a library folder (see
+    return f"{i:03d}_{desc}" if desc else f"{i:03d}"  # library.INNER_PATH), every path must stay under 260
 
 
 def expand(base: dict, sweep: Optional[Sweep]) -> list:
@@ -268,7 +270,7 @@ class BatchResult:
 
     def summary(self) -> dict:
         return {"title": self.title, "output_directory": str(self.outdir.resolve()), "parameters": self.params,
-                "runs": [{k: v for k, v in r.items() if k != "profile"} for r in self.runs]}
+                "runs": [{k: v for k, v in r.items() if k not in ("profile", "saved")} for r in self.runs]}
 
 
 def plan_batch(sources) -> tuple:
@@ -288,15 +290,70 @@ def plan_batch(sources) -> tuple:
     return plan, sweep_names
 
 
+class _Writer:
+    """Writes each finished run's files in one background thread while the next run simulates.
+
+    At most one finished run waits while another is being written, so a batch holds no more than
+    three runs' results in memory. A failed write is raised in the batch's own thread at the next
+    hand-over (or at the end), so the batch stops with that error as it did before.
+    """
+
+    def __init__(self):
+        self._q = queue.Queue(maxsize=1)
+        self._error = None
+        self._pending = []  # run numbers handed over and not yet written
+        self._lock = threading.Lock()
+        self._t = threading.Thread(target=self._work, daemon=True, name="strata-batch-save")
+        self._t.start()
+
+    def _work(self):
+        while True:
+            item = self._q.get()
+            if item is None:
+                return
+            i, fn = item
+            try:
+                if self._error is None:
+                    fn()
+            except BaseException as e:  # noqa: BLE001 - handed to the batch thread
+                self._error = e
+            finally:
+                with self._lock:
+                    self._pending.remove(i)
+
+    def put(self, i, fn):
+        self.check()
+        with self._lock:
+            self._pending.append(i)
+        self._q.put((i, fn))  # waits while a run is already waiting to be written
+
+    def pending(self) -> list:
+        with self._lock:
+            return list(self._pending)
+
+    def check(self):
+        if self._error is not None:
+            e, self._error = self._error, None
+            raise e
+
+    def close(self):
+        """Wait for the files still being written (without raising: see check)."""
+        self._q.put(None)
+        self._t.join()
+
+
 def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=None, fluence_cm2=None,
               log=None, progress=None, stop_event=None, on_run_start=None, on_run_done=None,
-              live_factory=None) -> BatchResult:
+              live_factory=None, on_run_saved=None, on_status=None) -> BatchResult:
     """Run every job of one or more batch files (or Job objects, or batch dicts) and write the combined outputs.
 
     ``stop_event`` (a ``threading.Event``) stops the batch: the run in progress is abandoned
     and the summary covers the runs that finished. ``on_run_start(i, n, job)`` and
-    ``on_run_done(i, n, run)`` report each run; ``live_factory()`` may return a
-    :class:`strata.core.runner.LiveTally` for each run (for live plots).
+    ``on_run_done(i, n, run)`` report each run (as soon as it is simulated);
+    ``on_run_saved(i, n, run)`` follows once its files are written, which happens in the
+    background while the next run simulates. ``on_status(text)`` says what the batch is doing
+    after the last run (writing the last files, then the summary). ``live_factory()`` may
+    return a :class:`strata.core.runner.LiveTally` for each run (for live plots).
     """
     from . import run as run_job
     from .output import write_outputs
@@ -322,50 +379,76 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
     fmts = formats or ["json", "csv", "srim", "report"]
     runs = []
     t_batch = time.time()
-    for i, (p, job) in enumerate(plan, start=1):
-        upd = {}
-        if ions:
-            upd["ions"] = ions
-        if threads is not None:
-            upd["threads"] = threads
-        if seed is not None:
-            upd["seed"] = seed
-        if upd:
-            job = job.model_copy(update={"simulation": job.simulation.model_copy(update=upd)})
-        rid = run_id(i, p) if p else f"{i:03d}_{re.sub(r'[^A-Za-z0-9_.+-]+', '-', job.title)[:50]}"
-        rdir = outdir / "runs" / rid
-        if stop_event is not None and stop_event.is_set():
-            break
-        if log:
-            log(f"[{i}/{len(plan)}] {job.title}  ({job.simulation.ions} ions)")
-        if on_run_start:
-            on_run_start(i, len(plan), job)
-        res = run_job(job, progress=progress, stop_event=stop_event,
-                      live=live_factory() if live_factory else None)
-        if stop_event is not None and stop_event.is_set() and res.n_ions < job.simulation.ions:
-            if log:
-                log("        stopped; this run is not saved")
-            break
-        fl = fluence_cm2 or job.output.fluence_cm2
+    writer = _Writer()
+
+    def save(res, rdir, fl, rec, i):
         write_outputs(res, rdir, fmts, fl)
-        met = _metrics(res, fl)
-        runs.append({
-            "id": rid, "title": job.title, "params": p, "label": ", ".join(f"{param_label(k)} {_fmt_val(v)}" for k, v in p.items()) or job.title,
-            "ion": job.ion.species if job.ion.is_molecule else job.ion.resolved()["symbol"],
-            "energy_keV": job.ion.energy_keV, "mode": job.simulation.mode,
-            "target": " / ".join(L.name for L in job.target),
-            "metrics": met, "ions": res.n_ions, "time_s": round(res.elapsed_s, 3), "folder": f"runs/{rid}",
-            "report": f"runs/{rid}/report.html" if "report" in fmts else None,
-            "profile": {"depth_nm": (res.depth_A / 10.0).tolist(), "ions": res.profile("ions").values.tolist()},
-        })
-        if log:
-            rp = met["rp_nm"]
-            log(f"        done in {res.elapsed_s:.1f} s" + (f"; Rp = {rp:,.4g} nm" if rp else ""))
-        if on_run_done:
-            on_run_done(i, len(plan), runs[-1])
+        rec["saved"] = True
+        if on_run_saved:
+            on_run_saved(i, len(plan), rec)
+
+    try:
+        for i, (p, job) in enumerate(plan, start=1):
+            upd = {}
+            if ions:
+                upd["ions"] = ions
+            if threads is not None:
+                upd["threads"] = threads
+            if seed is not None:
+                upd["seed"] = seed
+            if upd:
+                from .model import with_changes
+
+                title = job.title
+                job = with_changes(job, simulation=upd)
+                job.title = title
+            rid = run_id(i, p) if p else f"{i:03d}_{re.sub(r'[^A-Za-z0-9_.+-]+', '-', job.title)[:36].rstrip('-.')}"
+            rdir = outdir / "runs" / rid
+            if stop_event is not None and stop_event.is_set():
+                break
+            if log:
+                log(f"[{i}/{len(plan)}] {job.title}  ({job.simulation.ions} ions)")
+            if on_run_start:
+                on_run_start(i, len(plan), job)
+            res = run_job(job, progress=progress, stop_event=stop_event,
+                          live=live_factory() if live_factory else None)
+            if stop_event is not None and stop_event.is_set() and res.n_ions < job.simulation.ions:
+                if log:
+                    log("        stopped; this run is not saved")
+                break
+            fl = fluence_cm2 or job.output.fluence_cm2
+            met = _metrics(res, fl)
+            rec = {
+                "id": rid, "title": job.title, "params": p,
+                "label": ", ".join(f"{param_label(k)} {_fmt_val(v)}" for k, v in p.items()) or job.title,
+                "ion": job.ion.species if job.ion.is_molecule else job.ion.resolved()["symbol"],
+                "energy_keV": job.ion.energy_keV, "mode": job.simulation.mode,
+                "target": " / ".join(L.name for L in job.target),
+                "metrics": met, "ions": res.n_ions, "time_s": round(res.elapsed_s, 3), "folder": f"runs/{rid}",
+                "report": f"runs/{rid}/report.html" if "report" in fmts else None,
+                "profile": {"depth_nm": (res.depth_A / 10.0).tolist(), "ions": res.profile("ions").values.tolist()},
+                "saved": False,
+            }
+            runs.append(rec)
+            if log:
+                rp = met["rp_nm"]
+                log(f"        done in {res.elapsed_s:.1f} s" + (f"; Rp = {rp:,.4g} nm" if rp else ""))
+            if on_run_done:
+                on_run_done(i, len(plan), rec)
+            writer.put(i, lambda res=res, rdir=rdir, fl=fl, rec=rec, i=i: save(res, rdir, fl, rec, i))
+            del res  # the writer holds it until its files are written
+        left = writer.pending()
+        if left and on_status:
+            on_status("Writing the files of the last run…" if len(left) == 1 else
+                      f"Writing the files of the last {len(left)} runs…")
+    finally:
+        writer.close()  # the runs that finished are always written, even if the batch stopped or failed
+    writer.check()
     batch = BatchResult(outdir, runs, params, title)
     batch.planned = len(plan)
     if runs:
+        if on_status:
+            on_status("Writing the batch summary, workbook and report…")
         write_batch_outputs(batch, time.time() - t_batch)
     return batch
 

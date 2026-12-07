@@ -33,3 +33,17 @@ for a few minutes, then close it. The report is a text file that says how long s
 where any freezes happened and which steps were slow; attach it to an issue or a message. It
 stays on your computer unless you send it. Freezes of half a second or more are also noted on
 the Log page as they happen. See [Desktop app](gui.md#if-it-is-slow-a-performance-report).
+
+**Why does STRATA refuse my run?**
+It says why and what to change. Most often the run would need more memory than the computer
+has (about 136 bytes per ion, more for molecules and full cascades: 100 million ions need
+about 13 GB), so use fewer ions, or run it several times with different seeds. Or a setting is
+outside what the physics covers, such as below 10 eV per atom or above 1 GeV per nucleon; see
+[Limits STRATA checks](physics.md#limits-strata-checks).
+
+**Can I type "proton" or "Si-"?**
+`proton`, `alpha`, `deuteron` and `triton` work. A lowercase `p` is refused, because it could
+mean a proton or phosphorus (`P`). Leave out the charge (`Si`, not `Si-`; `N2`, not `N2+`):
+like SRIM, STRATA does not use it, so a negative ion behaves as the neutral atom at the same
+energy.
+

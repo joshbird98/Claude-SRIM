@@ -10,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
+from ..output.tables import fluence_warnings
+from ..results import atom_groups, summed_profile
 from .assets import CSS, JS
 
 
@@ -115,11 +117,12 @@ def run_report_data(res, fluence_cm2=None, files=()) -> dict:
     if sim.mode == "quick":
         prof["vacancies"] = res.profile("vacancies_by_ions").values + res.profile("vacancies_by_recoils").values
     else:
-        per = {res.atom_label(k): res.profile(f"vacancies_{res.atom_label(k)}").values for k in range(len(res.atoms))}
+        groups = atom_groups(res)  # one line per atom, or per element for targets of many layers
+        per = {sym or res.atom_label(ks[0]): summed_profile(res, "vacancies", ks).values for sym, ks in groups}
         prof["vacancies"] = sum(per.values()) if per else np.zeros_like(res.depth_A)
         prof["vac_by_atom"] = per
-        prof["recoils"] = {res.atom_label(k): res.profile(f"recoils_at_rest_{res.atom_label(k)}").values
-                           for k in range(len(res.atoms))}
+        prof["recoils"] = {sym or res.atom_label(ks[0]): summed_profile(res, "recoils_at_rest", ks).values
+                           for sym, ks in groups}
     prof["ionization"] = res.profile("ionization_by_ions").values + res.profile("ionization_by_recoils").values
     prof["phonons"] = res.profile("phonons_by_ions").values + res.profile("phonons_by_recoils").values
     if fluence_cm2:
@@ -150,7 +153,8 @@ def run_report_data(res, fluence_cm2=None, files=()) -> dict:
 
     return {"kind": "run", "title": res.job.title, "mode": sim.mode, "tiles": tiles, "profiles": prof,
             "partition": partition, "layers": target_rows(res.job), "settings": settings,
-            "warnings": res.warnings(), "files": [f for f in files if f != "report.html"],
+            "warnings": res.warnings() + fluence_warnings(res, fluence_cm2),
+            "files": [f for f in files if f != "report.html"],
             "fluence_cm2": fluence_cm2, "version": __version__}
 
 
@@ -189,11 +193,12 @@ def molecular_report_data(res, fluence_cm2=None, files=()) -> dict:
     if sim.mode == "quick":
         prof["vacancies"] = res.profile("vacancies_by_ions").values + res.profile("vacancies_by_recoils").values
     else:
-        per = {res.atom_label(k): res.profile(f"vacancies_{res.atom_label(k)}").values for k in range(len(res.atoms))}
+        groups = atom_groups(res)  # one line per atom, or per element for targets of many layers
+        per = {sym or res.atom_label(ks[0]): summed_profile(res, "vacancies", ks).values for sym, ks in groups}
         prof["vacancies"] = sum(per.values()) if per else np.zeros_like(res.depth_A)
         prof["vac_by_atom"] = per
-        prof["recoils"] = {res.atom_label(k): res.profile(f"recoils_at_rest_{res.atom_label(k)}").values
-                           for k in range(len(res.atoms))}
+        prof["recoils"] = {sym or res.atom_label(ks[0]): summed_profile(res, "recoils_at_rest", ks).values
+                           for sym, ks in groups}
     prof["ionization"] = res.profile("ionization_by_ions").values + res.profile("ionization_by_recoils").values
     prof["phonons"] = res.profile("phonons_by_ions").values + res.profile("phonons_by_recoils").values
     if fluence_cm2:
@@ -240,7 +245,8 @@ def molecular_report_data(res, fluence_cm2=None, files=()) -> dict:
 
     return {"kind": "run", "title": res.job.title, "mode": sim.mode, "tiles": tiles, "profiles": prof,
             "partition": partition, "layers": target_rows(res.job), "settings": settings, "extra": extra,
-            "warnings": res.warnings(), "files": [f for f in files if f != "report.html"],
+            "warnings": res.warnings() + fluence_warnings(res, fluence_cm2),
+            "files": [f for f in files if f != "report.html"],
             "fluence_cm2": fluence_cm2, "molecular": True, "version": __version__}
 
 

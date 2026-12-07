@@ -75,18 +75,18 @@ binding energy, `Es` surface binding energy (eV). Defaults are SRIM's element de
 | Key | Meaning | Default |
 |---|---|---|
 | `mode` | `quick`, `full`, `monolayer`, `ions-only` | `quick` |
-| `ions` | Number of ion histories | 10000 |
-| `seed` | Random seed; the same seed gives identical results | 1 |
-| `threads` | CPU threads, 0 = all | 0 |
+| `ions` | Number of ion histories (STRATA first checks that the run fits in the computer's memory) | 10000 |
+| `seed` | Random seed, 0 to 2⁶³−1; the same seed gives the same results | 1 |
+| `threads` | CPU threads, 0 = all (at most four per core are used) | 0 |
 | `flight_path` | `srim`, `trim85`, `poisson`, `monolayer` | `srim` |
-| `tmin_eV` | Minimum energy transfer that sets the free flight path | 1 |
+| `tmin_eV` | Minimum energy transfer that sets the free flight path (up to 1000) | 1 |
 | `straggling` | Electronic energy-loss straggling: `srim`, `none`, `bohr`, `chu`, `yang` | `srim` |
 | `cascade_model` | Full-cascade rules: `srim` (as SRIM-2013) or `lin2023` (final and replacement energies = Ed) | `srim` |
-| `replacement_energy_eV` | Override the replacement energy | from `cascade_model` |
+| `replacement_energy_eV` | Override the replacement energy (0 to 1000 eV) | from `cascade_model` |
 | `sputter_model` | Which struck atoms can be sputtered: `srim`, `bca`, `displaced` (see [Physics](physics.md)) | `srim` |
 | `stopping` | `srim13` or `srim96` electronic stopping tables | `srim13` |
-| `ion_final_energy_eV` / `recoil_final_energy_eV` | Energy below which particles stop | 1 (recoils: Ed with `lin2023`) |
-| `depth_bins` | Number of depth intervals in the profiles | 100 |
+| `ion_final_energy_eV` / `recoil_final_energy_eV` | Energy below which particles stop (above 0; the ion's must be below its own energy) | 1 (recoils: Ed with `lin2023`) |
+| `depth_bins` | Number of depth intervals in the profiles (10 to 10,000) | 100 |
 | `nrt_ed` | Kinchin-Pease threshold: per element, or the compound average | `element` |
 
 ### `[output]`
@@ -95,7 +95,7 @@ binding energy, `Es` surface binding energy (eV). Defaults are SRIM's element de
 |---|---|---|
 | `directory` | Output folder | `<jobname>_results` |
 | `formats` | Any of `srim`, `csv`, `json`, `xlsx`, `hdf5`, `report`, `raw` | srim, csv, json, xlsx, report |
-| `fluence_cm2` | Fluence for concentration/dpa conversion | none |
+| `fluence_cm2` | Fluence for concentration/dpa conversion (up to 10²⁰ /cm²) | none |
 | `project`, `experiment` | File the results in the [library](library.md) instead of `directory` | none |
 
 ### Top-level keys

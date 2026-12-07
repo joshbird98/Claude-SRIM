@@ -21,6 +21,7 @@ are hydrogen molecules (write ``D``, ``2H`` or ``H-2`` for deuterium).
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 import threading
@@ -31,6 +32,7 @@ import numpy as np
 from . import elements as E
 
 _NEIGHBOURS_LOCK = threading.Lock()  # see MolecularResults.neighbours
+MAX_SIBLING_PAIRS = 2_000_000
 _TOKEN = re.compile(r"(\d+)?([A-Z][a-z]?)(\d*)")
 
 
@@ -295,6 +297,14 @@ class MolecularResults:
     # ------------------------------------------------------------------ profiles
     def profiles(self) -> list:
         """Per molecule: every profile summed over the fragments, then the implanted atoms of each species."""
+        return list(self._profiles)
+
+    @functools.cached_property
+    def _profile_index(self) -> dict:
+        return {p.name: p for p in self._profiles}
+
+    @functools.cached_property
+    def _profiles(self) -> tuple:
         each = [r.profiles() for r in self.parts]
         out = []
         for i, p in enumerate(each[0]):
@@ -307,13 +317,16 @@ class MolecularResults:
         for k, (f, r) in enumerate(zip(self.fragments, self.parts)):
             p = r.profile("ions")
             out.append(_combine([p], [f.count], f"ions_{f.species}", "(atoms/cm3)/(molecules/cm2)"))
-        return out
+        for p in out:
+            p.values.setflags(write=False)
+            p.error.setflags(write=False)
+        return tuple(out)
 
     def profile(self, name):
-        for p in self.profiles():
-            if p.name == name:
-                return p
-        raise KeyError(name)
+        try:
+            return self._profile_index[name]
+        except KeyError:
+            raise KeyError(name) from None
 
     # ------------------------------------------------------------------ siblings
     def _slots(self, n):
@@ -327,26 +340,42 @@ class MolecularResults:
 
     def sibling_distances(self) -> dict:
         """{'13C–O': {'r': distances [A], 'dx': depth differences, 'lat': lateral distances}} for atoms of one molecule
-        that both stopped in the target."""
+        that both stopped in the target.
+
+        A molecule of S atoms has S(S-1)/2 pairs; for big molecules (C60: 1770 pairs) only as many molecules
+        are used as give about two million pairs, plenty for the statistics and the histogram. Worked out
+        once: the summary, the report and the window all ask."""
+        cached = self.__dict__.get("_sibling_cache")
+        if cached is None:
+            cached = self.__dict__["_sibling_cache"] = self._sibling_distances()
+        return cached
+
+    def _sibling_distances(self) -> dict:
         n = self.n_molecules
         out = {}
         if n == 0:
             return out
+        species = [f.species for f in self.fragments for _ in range(f.count)]
+        S = len(species)
+        ia, ib = np.triu_indices(S, 1)  # every pair of atom positions, in the order (0,1), (0,2) ... (1,2) ...
+        n = min(n, max(1, MAX_SIBLING_PAIRS // max(len(ia), 1)))
         slots = self._slots(n)
+        X = np.stack([x for _, x, _ in slots], axis=1)  # (molecules, S, 3)
+        ok = np.stack([o for _, _, o in slots], axis=1)  # (molecules, S)
         order = {f.species: k for k, f in enumerate(self.fragments)}
-        for a in range(len(slots)):
-            for b in range(a + 1, len(slots)):
-                (la, xa, oa), (lb, xb, ob) = slots[a], slots[b]
-                if order[lb] < order[la]:
-                    la, lb = lb, la
-                key = f"{la}–{lb}"
-                ok = oa & ob
-                d = xa[ok] - xb[ok]
-                acc = out.setdefault(key, {"r": [], "dx": [], "lat": []})
-                acc["r"].append(np.sqrt((d * d).sum(axis=1)))
-                acc["dx"].append(np.abs(d[:, 0]))
-                acc["lat"].append(np.sqrt(d[:, 1] ** 2 + d[:, 2] ** 2))
-        return {k: {kk: np.concatenate(vv) for kk, vv in v.items()} for k, v in out.items()}
+        keys = {}
+        for p, (a, b) in enumerate(zip(ia.tolist(), ib.tolist())):
+            la, lb = species[a], species[b]
+            if order[lb] < order[la]:
+                la, lb = lb, la
+            keys.setdefault(f"{la}–{lb}", []).append(p)
+        for key, cols in keys.items():
+            cols = np.array(cols)
+            both = (ok[:, ia[cols]] & ok[:, ib[cols]]).T  # (pairs, molecules): pair by pair, as before
+            d = (X[:, ia[cols]] - X[:, ib[cols]]).transpose(1, 0, 2)[both]
+            out[key] = {"r": np.sqrt((d * d).sum(axis=1)), "dx": np.abs(d[:, 0]),
+                        "lat": np.sqrt(d[:, 1] ** 2 + d[:, 2] ** 2)}
+        return out
 
     def sibling_stats(self, within_nm=(2, 5, 10, 20)) -> dict:
         out = {}

@@ -161,6 +161,14 @@ When the run finishes:
 
 ![The Results page after a full-cascade run of P into SiO2 on Si](images/gui-summary.png)
 
+Before a run starts, STRATA checks that it fits in the computer's memory: one that cannot is
+refused with what to change (usually fewer ions), and one that would take most of the memory
+asks first. Settings outside what the physics covers (below 10 eV per atom, for instance) are
+explained under the setup bar and in the estimate, as you type. With a fluence set, the Summary
+also warns when the implanted atoms would become a large part of the target, or sputtering
+would remove much of the implanted layer, where a static calculation no longer describes the
+implant. Quitting during a run stops it and waits for its files to be written.
+
 If you change the setup after a run, a bar above the results says that they no longer match
 it, with **Show the estimate** for the new setup and **Run again**. Change it back and the bar
 goes away.
@@ -203,7 +211,9 @@ parameters together.
 
 As each run finishes, it is added to the table, and the chart compares any result (projected
 range, straggling, vacancies, sputtering yield, peak concentration...) across the batch, or
-overlays the ion distributions. Double-click a run to open its report. The batch is filed in
+overlays the ion distributions. Each run's files are written while the next one simulates;
+after the last run the bar says what is still being written (the last run's files, then the
+summary and report) until it is all done. Double-click a run to open its report. The batch is filed in
 the library under the project and experiment shown in the setup bar, with the same
 `batch_summary.csv`, `batch_summary.xlsx` (with charts) and `batch_report.html` as
 `strata batch`, and a copy of the batch file. **Save batch file…** writes the job and its

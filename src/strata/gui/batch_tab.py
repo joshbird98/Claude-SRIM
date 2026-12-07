@@ -329,7 +329,19 @@ class BatchTab(QWidget):
         self._fill_group_choices()
         self.refresh_chart()
 
+    def run_saved(self, i, n, run):
+        """A run's files are written (they are written while the next run simulates)."""
+        if self.state.text().startswith("Still writing"):
+            self.state.setText("")
+
+    def stage(self, text):
+        """After the last run: say what is being written rather than leave a full bar standing."""
+        self.state.setText(text)
+        self.bar.setRange(0, 0)  # busy
+        self.bar.setFormat(text)
+
     def finished(self, batch, elapsed):
+        self.bar.setRange(0, 1000)
         self.set_running(False)
         done, planned = len(batch.runs), getattr(batch, "planned", len(batch.runs))
         if done < planned:
@@ -342,6 +354,7 @@ class BatchTab(QWidget):
         self.state.setText(msg)
 
     def failed(self):
+        self.bar.setRange(0, 1000)
         self.set_running(False)
         self.state.setText("The batch stopped with an error; see the Log tab.")
 
@@ -489,6 +502,9 @@ class BatchTab(QWidget):
 
     def _open_run(self, row, col):
         if self.outdir and 0 <= row < len(self.runs):
+            if not self.runs[row].get("saved", True):
+                self.state.setText("Still writing this run's files: they are written while the next run simulates.")
+                return
             rep = self.runs[row].get("report")
             if rep:
                 _open_path(self.outdir / rep)

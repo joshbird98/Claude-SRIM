@@ -26,6 +26,9 @@ def summary_dict(res, fluence_cm2=None) -> dict:
         if res.n_molecules and any(f.count > 1 for f in res.fragments):
             sp = next(f.species for f in res.fragments if f.count > 1)
             s["neighbours"] = res.neighbours(fluence_cm2, species=sp)
+        from .tables import fluence_warnings
+
+        s["warnings"] = list(s.get("warnings", [])) + fluence_warnings(res, fluence_cm2)
     return _clean(s)
 
 
@@ -44,14 +47,19 @@ def profile_table(res, fluence_cm2=None):
     return names, np.column_stack(cols)
 
 
+MAX_PAIR_COLUMNS = 45  # the pairs of a 10-atom molecule; C60's 1770 would make a file of millions of cells
+
+
 def write_pairs(res, path) -> None:
-    """One row per molecule: where each of its atoms stopped, and the sibling distances."""
+    """One row per molecule: where each of its atoms stopped, and (up to 10 atoms) the sibling distances."""
     n = res.n_molecules
     slots = res._slots(n) if n else []
     labels = []
     for f in res.fragments:
         labels += [f.species if f.count == 1 else f"{f.species}_{j + 1}" for j in range(f.count)]
     pair_idx = [(a, b) for a in range(len(slots)) for b in range(a + 1, len(slots))]
+    if len(pair_idx) > MAX_PAIR_COLUMNS:
+        pair_idx = []  # the distances' statistics are in summary.json (sibling_pairs)
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
         head = ["molecule"]
@@ -59,16 +67,28 @@ def write_pairs(res, path) -> None:
             head += [f"{lab}_x_A", f"{lab}_y_A", f"{lab}_z_A", f"{lab}_stopped"]
         head += [f"r_{labels[a]}_{labels[b]}_A" for a, b in pair_idx]
         w.writerow(head)
-        for m in range(n):
-            row = [m + 1]
-            for _, xyz, ok in slots:
-                row += [f"{v:.6g}" for v in xyz[m]] + [int(ok[m])]
-            for a, b in pair_idx:
-                if slots[a][2][m] and slots[b][2][m]:
-                    row.append(f"{float(np.linalg.norm(slots[a][1][m] - slots[b][1][m])):.6g}")
-                else:
-                    row.append("")
-            w.writerow(row)
+        if not n:
+            return
+        X = np.stack([xyz for _, xyz, _ in slots], axis=1)  # (molecules, atoms, 3)
+        ok = np.stack([o for _, _, o in slots], axis=1)
+        if pair_idx:
+            ia, ib = (np.array(v) for v in zip(*pair_idx))
+            dist = np.sqrt(((X[:, ia] - X[:, ib]) ** 2).sum(axis=2))
+            both = ok[:, ia] & ok[:, ib]
+        for a in range(0, n, 2048):  # a block at a time: formatting every cell in Python is the slow part
+            b = min(n, a + 2048)
+            xs, oks = X[a:b].tolist(), ok[a:b].astype(int).tolist()
+            ds = dist[a:b].tolist() if pair_idx else None
+            bs = both[a:b].tolist() if pair_idx else None
+            lines = []
+            for m in range(b - a):
+                row = [str(a + m + 1)]
+                for (x, y, z), o in zip(xs[m], oks[m]):
+                    row += [f"{x:.6g}", f"{y:.6g}", f"{z:.6g}", str(o)]
+                if ds is not None:
+                    row += [f"{d:.6g}" if k else "" for d, k in zip(ds[m], bs[m])]
+                lines.append(",".join(row))
+            fh.write("\r\n".join(lines) + "\r\n")
 
 
 def write_xlsx(res, path, fluence_cm2=None) -> None:

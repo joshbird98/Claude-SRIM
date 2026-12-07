@@ -164,10 +164,14 @@ def test_batch_from_the_window(app, tmp_path, quiet_dialogs):
     w.editor.experiment.setCurrentText("Batches")
     w.batch.set_sweep({"parameters": {"ion.energy_keV": [10, 40], "ion.species": ["B", "P"]}})
     assert w.batch.n_runs() == 4
+    stages = []
+    w.bworker.stage.connect(stages.append)
     w.run_batch()
     _wait(app, lambda: not w.bworker.busy())
     app.processEvents()
-    assert len(w.batch.runs) == 4
+    assert len(w.batch.runs) == 4 and all(r["saved"] for r in w.batch.runs)
+    assert stages and stages[-1].startswith("Writing the batch summary")  # not a full bar standing still
+    assert w.bar.maximum() == 1000 and w.batch.bar.maximum() == 1000  # the busy bars are reset
     assert (w.batch.outdir / "batch_report.html").exists()
     assert (w.batch.outdir / "batch.toml").exists() and (w.batch.outdir / "strata_run.json").exists()
     assert any(e.kind == "batch" for e in w.library.lib.entries())
@@ -531,3 +535,76 @@ def test_rail_and_ion_box(app):
     assert w.page_bar.buttons[2].isChecked() and w._stopping is not None
     assert w.results.tabs.cornerWidget() is not None  # Report, Folder, Export, Save beside the result tabs
     w.close()
+
+
+def test_window_refuses_runs_too_big_and_asks_about_big_ones(app, quiet_dialogs, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from strata import diagnostics as D
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    w.new_job()
+    monkeypatch.setattr(D, "memory_info", lambda: (4 * 2**30, 1 * 2**30))
+    w.editor.ions.setValue(200_000_000)
+    w.run()
+    assert not w.worker.busy() and quiet_dialogs and quiet_dialogs[-1][1][0] == "Too big for this computer"
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: asked.append(a[2]) or
+                                                             QMessageBox.StandardButton.No))
+    w.editor.ions.setValue(12_000_000)  # about 1.6 GB: more than is free, less than there is
+    w.run()
+    assert not w.worker.busy() and asked and "Start it?" in asked[0]
+    w.close()
+
+
+def test_window_opening_a_file_with_bad_values_says_so(app, tmp_path, quiet_dialogs):
+    from strata.gui.window import MainWindow
+
+    f = tmp_path / "bad.toml"
+    f.write_text('[ion]\nspecies = "B"\nenergy_keV = -3\n[[target]]\nname = "Si"\nthickness = "auto"\n'
+                 'elements = [{element = "Si"}]\n')
+    w = MainWindow()
+    w.open_path(f)
+    assert quiet_dialogs and "cannot use" in quiet_dialogs[-1][1][1] and "energy keV" in quiet_dialogs[-1][1][1]
+    w.close()
+
+
+def test_window_molecule_stopped_before_any_atom_finished(app, quiet_dialogs):
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    w.new_job()
+    w.editor.species.setText("Au2")
+    w.editor.energy.setValue(4000)
+    w.editor.ions.setValue(500_000)
+    w.editor.mode.setCurrentIndex(w.editor.mode.findData("full"))
+    w.run()
+    w.worker.stop_event.set()
+    _wait(app, lambda: not w.worker.busy())
+    for _ in range(20):
+        app.processEvents()
+    assert not quiet_dialogs  # a stop, not "the run failed"
+    assert "nothing to show" in w.msg.text().lower() or "Stopped before" in w.results.heading.text()
+    w.close()
+
+
+def test_quitting_during_a_batch_waits_for_the_files(app, quiet_dialogs, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from strata.gui.window import MainWindow
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
+    w = MainWindow()
+    w.new_job()
+    w.editor.ions.setValue(3000)
+    w.editor.project.setCurrentText("Quit test")
+    w.batch.set_sweep({"parameters": {"ion.energy_keV": [10, 20, 30, 40, 50, 60, 70, 80]}})
+    w.run_batch()
+    _wait(app, lambda: len(w.batch.runs) >= 2)
+    w.close()
+    assert not w.bworker.busy()  # the finished runs were written and the batch summary too
+    out = w.batch.outdir
+    for r in w.batch.runs:
+        assert (out / r["folder"] / "job.toml").exists()
+    assert (out / "batch_summary.json").exists()

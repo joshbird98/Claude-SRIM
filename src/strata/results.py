@@ -21,6 +21,25 @@ class Profile:
     error: np.ndarray  # one standard error
 
 
+def atom_groups(res, max_lines: int = 8) -> list:
+    """How to draw per-atom profiles: [(None, [k]), ...] one line per target atom, or, with more atoms than
+    max_lines (a target of many layers), [(symbol, [k, ...]), ...] one line per element over all its layers."""
+    if len(res.atoms) <= max_lines:
+        return [(None, [k]) for k in range(len(res.atoms))]
+    groups = {}
+    for k, a in enumerate(res.atoms):
+        groups.setdefault(a["symbol"], []).append(k)
+    return list(groups.items())
+
+
+def summed_profile(res, prefix: str, atoms, name: str = "") -> "Profile":
+    """The sum of res.profile(f"{prefix}_{atom label}") over the atoms given (errors added in quadrature)."""
+    ps = [res.profile(f"{prefix}_{res.atom_label(k)}") for k in atoms]
+    if len(ps) == 1:
+        return ps[0]
+    return Profile(name or prefix, ps[0].unit, sum(p.values for p in ps), np.sqrt(sum(p.error ** 2 for p in ps)))
+
+
 def _moments(v: np.ndarray) -> dict:
     n = v.size
     if n == 0:
@@ -98,9 +117,15 @@ class Results:
         t = self.data.scal[i]
         return t / n, self._sem_total(t, self.data.scal_sq[i])
 
+    @functools.cached_property
+    def _atom_labels(self) -> list:
+        n = {}
+        for a in self.atoms:
+            n[a["symbol"]] = n.get(a["symbol"], 0) + 1
+        return [f"{a['symbol']}{k + 1}" if n[a["symbol"]] > 1 else a["symbol"] for k, a in enumerate(self.atoms)]
+
     def atom_label(self, k):
-        a = self.atoms[k]
-        return f"{a['symbol']}{k + 1}" if sum(1 for b in self.atoms if b["symbol"] == a["symbol"]) > 1 else a["symbol"]
+        return self._atom_labels[k]
 
     # ------------------------------------------------------------------ statistics
     @functools.cached_property
@@ -119,7 +144,7 @@ class Results:
 
     @property
     def fractions(self) -> dict:
-        n = max(self.n_ions, 1)
+        n = max(len(self.stopped_mask), 1)  # of the ion records (a live preview may hold a sample of them)
         return {
             "stopped": float(self.stopped_mask.sum() / n),
             "backscattered": float(self.back_mask.sum() / n),
@@ -190,6 +215,14 @@ class Results:
 
     # ------------------------------------------------------------------ profiles
     def profiles(self) -> list:
+        return list(self._profiles)
+
+    @functools.cached_property
+    def _profile_index(self) -> dict:
+        return {p.name: p for p in self._profiles}
+
+    @functools.cached_property
+    def _profiles(self) -> tuple:  # worked out once: writers ask for each profile by name, a few per target atom
         A_CM = 1e-8
         bw = self.bin_width_A
         out = [
@@ -209,13 +242,16 @@ class Results:
             out.append(self._profile(row + K.A_REPL, f"replacements_{lab}", "replacements/(Angstrom ion)", 1.0 / bw))
             out.append(self._profile(row + K.A_INT, f"recoils_at_rest_{lab}", "(atoms/cm3)/(atoms/cm2)", 1.0 / (bw * A_CM)))
             out.append(self._profile(row + K.A_EABS, f"energy_absorbed_{lab}", "eV/(Angstrom ion)", 1.0 / bw))
-        return out
+        for p in out:  # shared by every caller now, so nobody may change them in place
+            p.values.setflags(write=False)
+            p.error.setflags(write=False)
+        return tuple(out)
 
     def profile(self, name) -> Profile:
-        for p in self.profiles():
-            if p.name == name:
-                return p
-        raise KeyError(name)
+        try:
+            return self._profile_index[name]
+        except KeyError:
+            raise KeyError(name) from None
 
     # ------------------------------------------------------------------ summary
     def summary(self) -> dict:

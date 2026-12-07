@@ -140,13 +140,15 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, project, exper
     from .io import load_job
     from .output import write_outputs
 
+    from .model import describe_errors, with_changes
+
     try:
         j = load_job(job)
     except Exception as exc:  # validation errors are user errors
-        _err(f"Error reading {job}: {exc}")
+        _err(f"Error reading {job}:\n{describe_errors(exc)}")
         sys.exit(1)
     upd = {}
-    if ions:
+    if ions is not None:
         upd["ions"] = ions
     if threads is not None:
         upd["threads"] = threads
@@ -154,8 +156,12 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, project, exper
         upd["seed"] = seed
     if mode:
         upd["mode"] = mode
-    if upd:
-        j = j.model_copy(update={"simulation": j.simulation.model_copy(update=upd)})
+    try:
+        if upd or fluence is not None:
+            j = with_changes(j, simulation=upd, output={"fluence_cm2": fluence} if fluence is not None else None)
+    except Exception as exc:
+        _err(describe_errors(exc))
+        sys.exit(1)
     fmts = [f.strip() for f in formats.split(",")] if formats else j.output.formats
     fl = fluence or j.output.fluence_cm2
     project = project or j.output.project
@@ -646,9 +652,13 @@ def stopping(ion, target, density, emin, emax, points, model, as_json):
             f"{ion} is a molecule. It breaks up at the surface and each atom slows down on its own, so look up "
             f"its atoms instead, each at its share of the beam energy (by mass). At {emin:g} keV: "
             f"{describe(ion, emin).split(': ', 1)[-1]}.")
+    from .model import check_ion_name, clean_ion_name
+
+    ion = clean_ion_name(ion)
     try:
+        check_ion_name(ion)
         el, m1 = E.parse_species(ion)
-    except KeyError as exc:
+    except (KeyError, ValueError) as exc:
         raise click.BadParameter(exc.args[0] if exc.args else str(exc), param_hint="ION")
     comp = parse_formula(target)
     z2s = [E.get(k).Z for k in comp]

@@ -39,7 +39,34 @@ def summary_dict(res, fluence_cm2=None) -> dict:
         s["peak_concentration_depth_A"] = float(res.depth_A[int(np.argmax(conc))])
         dpa = dpa_profile(res, fluence_cm2)
         s["peak_dpa"] = float(dpa.max())
+        s["warnings"] = list(s.get("warnings", [])) + fluence_warnings(res, fluence_cm2)
     return _clean(s)
+
+
+def fluence_warnings(res, fluence_cm2) -> list:
+    """Where a fluence takes the results past what STRATA (like SRIM) models: it keeps the target as it was,
+    so the implanted atoms must stay a minor part of it, and sputtering must not remove a good part of
+    the implanted layer."""
+    if not fluence_cm2 or res.n_ions == 0:
+        return []
+    w = []
+    a = res.prep.arrays
+    conc = res.profile("ions").values * fluence_cm2  # atoms/cm3
+    i = int(np.argmax(conc))
+    L = min(int(np.searchsorted(a["layer_x1"], res.depth_A[i], side="right")), len(a["layer_x1"]) - 1)
+    share = conc[i] / (a["layer_N"][L] * 1e24)
+    if share > 0.1:
+        w.append(f"At {fluence_cm2:.3g} /cm² the implanted atoms reach {share:.0%} of the target's atoms at the peak "
+                 f"({res.depth_A[i] / 10:.3g} nm). STRATA, like SRIM, keeps the target as it was, so at this level "
+                 "the real profile is changed by the implanted atoms themselves (swelling, saturation, sputtering).")
+    if res.job.simulation.mode in ("full", "monolayer"):
+        rp = res.range_stats["projected"]["mean"]
+        removed_A = res.sputtering()["total_yield"] * fluence_cm2 / (a["layer_N"][0] * 1e24) * 1e8
+        if rp == rp and rp > 0 and removed_A > 0.3 * rp:
+            w.append(f"At {fluence_cm2:.3g} /cm² sputtering would remove about {removed_A / 10:.3g} nm of the surface, "
+                     f"against a projected range of {rp / 10:.3g} nm: the implanted profile would be cut back and "
+                     "moved towards the surface, which a single static calculation does not show.")
+    return w
 
 
 def dpa_profile(res, fluence_cm2):

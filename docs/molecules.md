@@ -73,6 +73,11 @@ number (an isotope); a number after it is a count.
 `D`, `T`, `2H` or `H-2`. The desktop app shows how it read the formula in the ion box of the
 setup bar, for example *¹³C at 8.67 + 2 O at 10.7 keV* for ¹³CO₂ at 30 keV.
 
+Molecules can have up to 100 atoms, and each atom's share of the energy must be at least
+10 eV (SRIM's lower limit): 100 eV of C₆₀ gives each carbon 1.7 eV, which STRATA refuses.
+Write each element with a capital letter (`CO2`, not `co2`) and leave out the charge (`N2`,
+not `N2+`).
+
 ## The results
 
 Everything a single-ion run gives is still there, labelled per molecule:
@@ -155,7 +160,7 @@ A molecular run writes the usual files, with these differences:
 |---|---|
 | `summary.json` | adds `molecule` (formula, mass, each species' count and energy), `fragments` (per-species statistics), `sibling_pairs`, `peak_concentration_by_species` and, with a fluence, `neighbours`. The single-ion keys (`projected_range_A` and so on) describe the first species, named in `primary_species`. |
 | `profiles.csv` | per-molecule profiles plus one column per species; with a fluence, a concentration column per species |
-| `pairs.csv` | one row per molecule: each atom's final position, whether it stopped in the target, and every sibling distance |
+| `pairs.csv` | one row per molecule: each atom's final position, whether it stopped in the target, and (for molecules of up to 10 atoms) every sibling distance |
 | `fragments/<species>/` | the complete single-ion outputs for each species (SRIM-format files included), at that species' fluence (molecule fluence × count) |
 | `results.npz` | (with the `raw` format, and always in the library) everything needed to reopen the run |
 

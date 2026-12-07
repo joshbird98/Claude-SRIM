@@ -83,34 +83,55 @@ def prepare(job: Job) -> Prepared:
     sp_Z = np.concatenate([[Z1], atom_Z]).astype(np.float64)
     sp_M = np.concatenate([[M1], atom_M]).astype(np.float64)
     n_sp = n_atoms + 1
+    # How a moving atom flies and slows down depends only on what it is (Z, mass), so the flight-path and
+    # stopping tables have one row per kind: a target of many layers of the same elements would otherwise
+    # need (atoms x layers x energies) of them (1000 layers of Si: 2.5 GB and a minute to fill).
+    kinds = {}
+    sp_row = np.array([kinds.setdefault((float(sp_Z[i]), float(sp_M[i])), len(kinds)) for i in range(n_sp)],
+                      dtype=np.int64)
+    n_kinds = len(kinds)
+    kind_Z = np.array([z for z, _ in kinds], dtype=np.float64)
+    kind_M = np.array([m for _, m in kinds], dtype=np.float64)
 
-    pair_a = np.zeros((n_sp, n_atoms))
-    pair_f = np.zeros((n_sp, n_atoms))
-    pair_gamma = np.zeros((n_sp, n_atoms))
-    pair_mr = np.zeros((n_sp, n_atoms))
-    for s in range(n_sp):
-        for k in range(n_atoms):
-            z1, m1, z2, m2 = sp_Z[s], sp_M[s], atom_Z[k], atom_M[k]
-            pair_a[s, k] = scattering.screening_length(z1, z2)
-            pair_f[s, k] = scattering.reduced_energy_factor(z1, m1, z2, m2)
-            pair_gamma[s, k] = 4.0 * m1 * m2 / (m1 + m2) ** 2
-            pair_mr[s, k] = m1 / m2
+    # pair constants for every (moving species, target atom), from the distinct (kind, kind of atom) pairs
+    atom_kind = sp_row[1:]
+    k_a, k_f, k_gamma, k_mr = (np.zeros((n_kinds, n_kinds)) for _ in range(4))
+    for r1 in range(n_kinds):  # with the same scalar arithmetic as always, so results do not change
+        for r2 in set(atom_kind.tolist()):
+            z1, m1, z2, m2 = kind_Z[r1], kind_M[r1], kind_Z[r2], kind_M[r2]
+            k_a[r1, r2] = scattering.screening_length(z1, z2)
+            k_f[r1, r2] = scattering.reduced_energy_factor(z1, m1, z2, m2)
+            k_gamma[r1, r2] = 4.0 * m1 * m2 / (m1 + m2) ** 2
+            k_mr[r1, r2] = m1 / m2
+    pick = np.ix_(sp_row, atom_kind)
+    pair_a = np.ascontiguousarray(k_a[pick])
+    pair_f = np.ascontiguousarray(k_f[pick])
+    pair_gamma = np.ascontiguousarray(k_gamma[pick])
+    pair_mr = np.ascontiguousarray(k_mr[pick])
 
-    fp_a = np.zeros((n_sp, n_layers))
-    fp_f = np.zeros((n_sp, n_layers))
-    fp_epsdg = np.zeros((n_sp, n_layers))
-    for s in range(n_sp):
+    # each layer's composition: layers with the same one share the stopping computation
+    layer_comp = []
+    for li, layer in enumerate(job.target):
+        s0, n = layer_start[li], layer_n[li]
+        layer_comp.append((tuple(atoms[k]["Z"] for k in range(s0, s0 + n)),
+                           tuple(atoms[k]["fraction"] for k in range(s0, s0 + n)),
+                           float(layer_N[li]), float(layer.compound_correction)))
+
+    fp_a = np.zeros((n_kinds, n_layers))
+    fp_f = np.zeros((n_kinds, n_layers))
+    fp_epsdg = np.zeros((n_kinds, n_layers))
+    for r in range(n_kinds):
         for li in range(n_layers):
             s0, n = layer_start[li], layer_n[li]
             fr = np.array([atoms[k]["fraction"] for k in range(s0, s0 + n)])
             z2 = float(np.dot(fr, atom_Z[s0:s0 + n]))
             m2 = float(np.dot(fr, atom_M[s0:s0 + n]))
-            a = scattering.screening_length(sp_Z[s], z2)
-            f = a * m2 / (sp_Z[s] * z2 * 14.4 * (sp_M[s] + m2))
-            mu = sp_M[s] / m2
-            fp_a[s, li] = a
-            fp_f[s, li] = f
-            fp_epsdg[s, li] = sim.tmin_eV * f * (1.0 + mu) ** 2 / (4.0 * mu)
+            a = scattering.screening_length(kind_Z[r], z2)
+            f = a * m2 / (kind_Z[r] * z2 * 14.4 * (kind_M[r] + m2))
+            mu = kind_M[r] / m2
+            fp_a[r, li] = a
+            fp_f[r, li] = f
+            fp_epsdg[r, li] = sim.tmin_eV * f * (1.0 + mu) ** 2 / (4.0 * mu)
 
     # ---------------------------------------------------------- stopping and straggling tables
     e_hi = max(E0 * 1.05, 100.0)
@@ -118,21 +139,23 @@ def prepare(job: Job) -> Prepared:
     nE = int(math.ceil(n_dec * GRID_PER_DECADE)) + 1
     lnE = np.linspace(math.log(E_GRID_MIN), math.log(e_hi), nE)
     Egrid = np.exp(lnE)
-    se_tab = np.zeros((n_sp, n_layers, nE))
-    om_tab = np.zeros((n_sp, n_layers, nE))
-    for s in range(n_sp):
-        for li, layer in enumerate(job.target):
-            s0, n = layer_start[li], layer_n[li]
-            z2s = [atoms[k]["Z"] for k in range(s0, s0 + n)]
-            frs = [atoms[k]["fraction"] for k in range(s0, s0 + n)]
-            se_tab[s, li] = stopping.stopping_power(
-                int(sp_Z[s]), sp_M[s], z2s, frs, layer_N[li], Egrid, sim.stopping, layer.compound_correction
-            )
+    se_tab = np.zeros((n_kinds, n_layers, nE))
+    om_tab = np.zeros((n_kinds, n_layers, nE))
+    done = {}
+    for r in range(n_kinds):
+        for li in range(n_layers):
+            key = (r, layer_comp[li])
+            if key in done:
+                se_tab[r, li], om_tab[r, li] = se_tab[done[key]], om_tab[done[key]]
+                continue
+            done[key] = (r, li)
+            z2s, frs, N_l, corr = layer_comp[li]
+            se_tab[r, li] = stopping.stopping_power(int(kind_Z[r]), kind_M[r], list(z2s), list(frs), N_l, Egrid,
+                                                    sim.stopping, corr)
             if sim.straggling != "none":
-                om_tab[s, li] = np.sqrt(
-                    stopping.straggling_omega2(
-                        int(sp_Z[s]), sp_M[s], z2s, frs, layer_N[li], Egrid, sim.straggling, sim.stopping
-                    )
+                om_tab[r, li] = np.sqrt(
+                    stopping.straggling_omega2(int(kind_Z[r]), kind_M[r], list(z2s), list(frs), N_l, Egrid,
+                                               sim.straggling, sim.stopping)
                 )
 
     # ---------------------------------------------------------- settings
@@ -179,6 +202,7 @@ def prepare(job: Job) -> Prepared:
         atom_Es=atom_Es,
         atom_cumfrac=atom_cumfrac,
         sp_Z=sp_Z,
+        sp_row=sp_row,
         pair_a=pair_a,
         pair_f=pair_f,
         pair_gamma=pair_gamma,

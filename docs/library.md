@@ -34,6 +34,10 @@ The library folder is `Documents/STRATA` unless you choose another one (**Change
 on the Library page, or `strata library path --set FOLDER`). The `STRATA_LIBRARY` environment
 variable overrides both, which is handy for scripts.
 
+Folder names are kept short (the full names live in each folder's `.json` file), so that
+every file of a run stays under Windows' 260-character path limit even when the library is
+deep inside a OneDrive folder.
+
 ## In the desktop app
 
 **Before a run**, the setup bar shows where the run will be filed, as *Project › Experiment*.
