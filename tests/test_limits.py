@@ -177,12 +177,16 @@ def test_library_survives_bad_metadata(tmp_path):
 def test_library_paths_stay_under_windows_limit(tmp_path):
     from strata import library as L
 
-    root = tmp_path / ("deep folder like OneDrive - University of Surrey " * 2) / "Documents" / "STRATA library"
-    lib = L.Library(root)
     job = _job()
-    d = lib.new_run_dir(job, "P" * 150, "E" * 150, label="L" * 200, kind="batch", batch_title="T" * 200)
-    longest = len(str(d.absolute())) + L.INNER_PATH
-    assert longest <= L.MAX_PATH or len(str(root.absolute())) > 150  # only a very deep root can still exceed it
+    for depth in (40, 72, 110):  # Documents; a OneDrive folder; deeper still
+        root = tmp_path.anchor + "x" * (depth - len(tmp_path.anchor))  # an absolute path this long
+        for kind in ("run", "batch"):
+            n_p, n_x, n_r = L.name_limits(root, kind)
+            run = L.run_folder_name(job, label="L" * 200, kind=kind, batch_title="T" * 200, n=n_r)
+            longest = (len(root) + 1 + len(L.safe_name("P" * 150, n_p)) + 1 + len(L.safe_name("E" * 150, n_x)) + 1
+                       + len(run) + 3 + L.INNER_PATH[kind])
+            assert longest <= L.MAX_PATH, (depth, kind, longest)
+    assert L.name_limits(tmp_path.anchor + "x" * 37, "run") == (40, 40, 64)  # a usual library loses nothing
 
 
 # ----------------------------------------------------------------------------- the command line

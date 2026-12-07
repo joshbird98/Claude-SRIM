@@ -25,7 +25,7 @@ def test_save_scan_reopen(lib):
     res = strata.run(job)
     folder = lib.new_run_dir(job, "Ruby implants", "Cr: fluence series", label="S12 match")
     assert folder.parent.name == "Cr- fluence series"  # ':' is not allowed in Windows folder names
-    assert folder.name.endswith("_B20keV_Si_quick_S12-match")
+    assert folder.name.endswith("_B20keV_Si_quick_S12-match")  # kept whole: this library folder is not deep
     meta = L.save_run(res, folder, ["json"], 1e15, "Ruby implants", "Cr: fluence series", "S12 match", "note", ["x"])
     assert meta["results"]["rp_nm"] > 0 and meta["status"] == "complete"
     lib.scan()

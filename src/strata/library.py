@@ -141,14 +141,15 @@ def ion_label(job) -> str:
 
 
 MAX_PATH = 259  # Windows, unless long paths have been switched on for the whole computer
-INNER_PATH = 64  # the longest path inside a run's folder: runs/<a batch run>/srim/TRANSMIT.txt
+INNER_PATH = {"run": 20, "batch": 64}  # the longest path inside a folder: srim/TRANSMIT.txt, or
+# runs/<a batch run>/srim/TRANSMIT.txt
 
 
-def name_limits(root) -> tuple:
+def name_limits(root, kind: str = "batch") -> tuple:
     """Longest (project, experiment, run) folder names under this library folder, so that every file of a run
-    stays within Windows' 260-character path limit even in a deep folder such as a OneDrive one. (The full
-    names are kept in each folder's .json file; only the folder names are shortened.)"""
-    room = MAX_PATH - len(str(Path(root).absolute())) - INNER_PATH - 3 - 3  # 3 separators, a "_2" suffix
+    (or batch) stays within Windows' 260-character path limit even in a deep folder such as a OneDrive one.
+    (The full names are kept in each folder's .json file; only the folder names are shortened.)"""
+    room = MAX_PATH - len(str(Path(root).absolute())) - INNER_PATH.get(kind, 64) - 3 - 3  # separators, "_2"
     if room >= 144:
         return 40, 40, 64
     f = max(room, 72) / 144
@@ -426,7 +427,7 @@ class Library:
         experiment = experiment.strip() or DEFAULT_EXPERIMENT
         edir = self.ensure_experiment(project, experiment)
         path = _unique(edir / run_folder_name(job, label=label, kind=kind, batch_title=batch_title,
-                                              n=name_limits(self.root)[2]))
+                                              n=name_limits(self.root, kind)[2]))
         path.mkdir(parents=True)
         return path
 
