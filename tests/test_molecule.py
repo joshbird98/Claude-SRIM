@@ -70,6 +70,52 @@ def test_siblings_and_neighbours():
     assert high["within_nm_as_single_atoms"]["10"] > 0.95
 
 
+@pytest.mark.parametrize("fluence,rmax", [(1e11, 200.0), (1e15, 200.0), (1e17, 200.0), (1e16, 5.0)])
+def test_nearest_neighbours_exact(fluence, rmax):
+    """The grid search agrees with comparing every pair, from sparse implants to a box narrower than rmax
+    (where the old rmax-sized grid compared every atom with every other one, nine times over)."""
+    from strata.neighbours import nearest
+
+    rng = np.random.default_rng(int(np.log10(fluence)))
+    n = 1500  # molecules of two atoms
+    side = np.sqrt(n / (fluence * 1e-16))
+    x = rng.normal(300, 100, (n, 2)).ravel()
+    sh = np.repeat(rng.uniform(0, side, (n, 1, 2)), 2, axis=1)
+    y = np.mod(rng.normal(0, 60, (n, 2)) + sh[..., 0], side).ravel()
+    z = np.mod(rng.normal(0, 60, (n, 2)) + sh[..., 1], side).ravel()
+    g = np.repeat(np.arange(n), 2).astype(np.int64)
+    d, sib = nearest(x, y, z, side, rmax, g)
+
+    dy = y[None, :] - y[:, None]
+    dy -= side * np.round(dy / side)
+    dz = z[None, :] - z[:, None]
+    dz -= side * np.round(dz / side)
+    d2 = (x[None, :] - x[:, None]) ** 2 + dy ** 2 + dz ** 2
+    np.fill_diagonal(d2, np.inf)
+    j = np.argmin(d2, axis=1)
+    want = np.sqrt(d2[np.arange(2 * n), j])
+    near = want <= rmax
+    assert near.any()
+    assert np.array_equal(d[near], want[near])
+    assert np.array_equal(sib[near], g[j][near] == g[near])
+    assert np.all(d[~near] > rmax)
+
+
+def test_neighbours_worked_out_once(monkeypatch):
+    res = strata.run(strata.Job(ion=strata.Ion(species="13CO2", energy_keV=10), target=DIAMOND,
+                                simulation=strata.Simulation(mode="ions-only", ions=3000)))
+    calls = []
+    real = M._nearest
+    monkeypatch.setattr(M, "_nearest", lambda *a: calls.append(1) or real(*a))
+    res.precompute(1e16)  # what the run worker does before handing the results to the window
+    assert len(calls) == 2  # molecules together, and the same dose as single atoms
+    a = res.neighbours(1e16, species="O")
+    a["within_nm"]["10"] = -1.0  # a caller changing its copy does not change the stored answer
+    assert res.neighbours(1e16, species="O")["within_nm"]["10"] >= 0 and len(calls) == 2
+    res.neighbours(1e15, species="O")
+    assert len(calls) == 4
+
+
 def test_outputs_reopen_and_cli(tmp_path):
     from click.testing import CliRunner
 

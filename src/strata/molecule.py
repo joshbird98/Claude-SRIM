@@ -23,12 +23,14 @@ from __future__ import annotations
 
 import math
 import re
+import threading
 from dataclasses import dataclass
 
 import numpy as np
 
 from . import elements as E
 
+_NEIGHBOURS_LOCK = threading.Lock()  # see MolecularResults.neighbours
 _TOKEN = re.compile(r"(\d+)?([A-Z][a-z]?)(\d*)")
 
 
@@ -428,8 +430,26 @@ class MolecularResults:
         Molecules land at random points (fluence in molecules/cm2, periodic area); the result is
         compared with the same dose of atoms arriving one by one (each at its own random point),
         which is what an atomic implant gives. Distances beyond the largest radius are not resolved.
+
+        Worked out once per fluence and kept: the window, the saved summary and the report all ask,
+        often at the same moment from different threads.
         """
         species = species or self.fragments[0].species
+        key = (float(fluence_cm2), species, tuple(radii_nm), int(max_molecules), seed)
+        with _NEIGHBOURS_LOCK:  # a second caller waits for the first, then reads its answer
+            cache = self.__dict__.setdefault("_neighbours_cache", {})
+            if key not in cache:
+                cache[key] = self._neighbours(fluence_cm2, species, radii_nm, max_molecules, seed)
+            return {k: dict(v) if isinstance(v, dict) else v for k, v in cache[key].items()}
+
+    def precompute(self, fluence_cm2=None):
+        """Work out now, in the calling thread, what showing and saving these results will ask for at
+        this fluence (the nearest neighbours), so that the window does not have to."""
+        multi = [f for f in self.fragments if f.count > 1]
+        if fluence_cm2 and self.n_molecules and multi:
+            self.neighbours(fluence_cm2, species=multi[0].species)
+
+    def _neighbours(self, fluence_cm2, species, radii_nm, max_molecules, seed) -> dict:
         k = next(i for i, f in enumerate(self.fragments) if f.species == species)
         f, r = self.fragments[k], self.parts[k]
         n = min(self.n_molecules or self.n_ions, max_molecules)

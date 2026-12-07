@@ -101,6 +101,12 @@ class RunWorker(QObject):
 
                 shutil.rmtree(save_dir, ignore_errors=True)
             return
+        if fluence and getattr(res, "is_molecular", False):
+            try:  # here, not in the window's thread, which only reads the answer when it shows the results
+                with D.span("run: neighbours at the fluence"):
+                    res.precompute(fluence)
+            except Exception:
+                pass  # the results view asks again and shows what went wrong
         self.computed.emit(res)
         if save_dir and res.n_ions > 0:
             self._drawn.wait(3.0)  # let the window draw the results first

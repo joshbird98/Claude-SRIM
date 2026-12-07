@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 – 2026-12-07
+
+- Fixed: after running a molecule with two or more of the same atom (CO2, N2, BF2 and so on) with
+  a fluence set, the window froze for minutes, long enough for Windows to offer to close it. The
+  "within 10 nm at your fluence" statistic searched a grid that, for a big run at more than
+  about 5×10¹⁴ molecules/cm², compared every atom with every other one (40,000 atoms: over half
+  a minute), and the window and the saving thread each worked it out twice. It now searches
+  outwards through a finer grid and gives the same numbers in a few hundredths of a second,
+  once per run, before the results are shown. Found from the crash records that 0.5.1 started
+  keeping.
+
 ## 0.5.1 – 2026-12-07
 
 - Fixed a crash, most likely while recording a performance report: the freeze watchdog briefly
