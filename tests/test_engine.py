@@ -85,6 +85,35 @@ def test_outputs_written(tmp_path):
     assert np.array_equal(again.data.ion_rec, res.data.ion_rec)
 
 
+def test_fast_csv_matches_the_csv_module(tmp_path):
+    """ions.csv and sputtered.csv are written without csv.writer; the bytes must not change."""
+    import csv
+    import io
+
+    from strata.output.tables import ION_STATUS, write_csv
+
+    res = strata.run(_cascade_job())
+    assert len(res.data.sputtered), "the check needs sputtered atoms"
+    write_csv(res, tmp_path)
+
+    def expected(header, rows):
+        buf = io.StringIO(newline="")
+        w = csv.writer(buf)
+        w.writerow(header)
+        for r in rows:
+            w.writerow(r)
+        return buf.getvalue()
+
+    ions = expected(["ion", "status", "x_A", "y_A", "z_A", "energy_eV", "cos_x", "cos_y", "cos_z"],
+                    ([i + 1, ION_STATUS.get(int(r[7]), "?")] + [f"{v:.6g}" for v in r[:7]]
+                     for i, r in enumerate(res.data.ion_rec)))
+    sput = expected(["ion", "element", "energy_eV", "y_A", "z_A", "cos_x", "cos_y", "cos_z"],
+                    ([int(r[7]) + 1, res.atom_label(int(r[0]))] + [f"{v:.6g}" for v in r[1:7]]
+                     for r in res.data.sputtered))
+    assert (tmp_path / "ions.csv").read_bytes() == ions.encode()
+    assert (tmp_path / "sputtered.csv").read_bytes() == sput.encode()
+
+
 def _cascade_job(**kw):
     return strata.Job(
         ion=strata.Ion(species="Si", energy_keV=10),

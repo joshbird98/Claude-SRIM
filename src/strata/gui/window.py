@@ -393,6 +393,8 @@ class MainWindow(QMainWindow):
             D.mark("estimate: first shown", seconds=round(seconds, 3))
         self._last_preview = (res, seconds)
         self.card.answer.show_results(res, seconds)
+        if not self.preview.charts:
+            QTimer.singleShot(50, self.preview.load_charts)  # once this estimate is painted
         if self._shown != "run" and not self.worker.busy():
             self._shown = "preview"
             if self.preview.charts:
@@ -658,6 +660,7 @@ class MainWindow(QMainWindow):
             self._pending_install = None
         self._heart.stop()
         D.stop_watching()
+        D.disarm_hang_dump()
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("splitter2", self.split.saveState())
         sweep = self._batch.sweep_dict() if self._batch is not None else self._saved_sweep
@@ -1309,6 +1312,30 @@ class MainWindow(QMainWindow):
             for fz in D.take_new_freezes():
                 if fz["s"] >= 0.5:
                     self._log(D.freeze_line(fz))
+        if self._heart_n % 20 == 1:  # every second: if this thread then stops for 6 s, every stack is written down
+            D.arm_hang_dump()
+        if D.recording and self._heart_n % 1200 == 600:  # every minute: the report so far, in case STRATA crashes
+            try:
+                D.write_report()
+            except Exception:
+                pass
+
+    def show_crash_notice(self, records):
+        """An earlier session ended without closing properly: say where its record is."""
+        path = records[-1]
+        self._log(f"STRATA did not close properly last time; what it was doing is in {path}")
+        box = QMessageBox(self)
+        box.setWindowTitle("STRATA closed unexpectedly")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setText("STRATA did not close properly last time (it crashed, or was ended because it stopped "
+                    f"responding).\n\nWhat it was doing, and where, was written to\n{path}\n\nIt is a text file: "
+                    "attach it to a message to report the problem, together with the performance report from the "
+                    "same folder if you were recording one.")
+        folder = box.addButton("Open its folder", QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Ok)
+        box.exec()
+        if box.clickedButton() is folder:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
 
     def record_performance_report(self):
         """Restart with recording on, so the report covers start-up too."""
@@ -1414,6 +1441,7 @@ def install_excepthook(win):
 
     def hook(etype, value, tb):
         text = "".join(traceback.format_exception(etype, value, tb))
+        D.log_exception(etype, value, tb)
         try:
             win._log(text)
             QMessageBox.critical(win, "Something went wrong", f"{etype.__name__}: {value}\n\nThe Log page has the details.")

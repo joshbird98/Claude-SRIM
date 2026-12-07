@@ -78,20 +78,23 @@ class SpeciesChip(QWidget):
     def paintEvent(self, _e):  # noqa: N802
         t = self.theme
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(family_color(self.z, t, 0.18), 1))
-        p.setBrush(family_color(self.z, t) if not self.error else QColor(t.surface_alt))
-        p.drawRoundedRect(r, 7, 7)
-        if self.number:
-            small = QFont(self.font())
-            small.setPointSizeF(6.5)
-            p.setFont(small)
-            p.setPen(QColor(t.text2))
-            p.drawText(r.adjusted(4, 1, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, self.number)
-        p.setFont(self._font())
-        p.setPen(QColor(t.critical if self.error else t.text))
-        p.drawText(r.adjusted(0, 3 if self.number else 0, 0, 0), Qt.AlignmentFlag.AlignCenter, self.text)
+        try:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+            p.setPen(QPen(family_color(self.z, t, 0.18), 1))
+            p.setBrush(family_color(self.z, t) if not self.error else QColor(t.surface_alt))
+            p.drawRoundedRect(r, 7, 7)
+            if self.number:
+                small = QFont(self.font())
+                small.setPointSizeF(6.5)
+                p.setFont(small)
+                p.setPen(QColor(t.text2))
+                p.drawText(r.adjusted(4, 1, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, self.number)
+            p.setFont(self._font())
+            p.setPen(QColor(t.critical if self.error else t.text))
+            p.drawText(r.adjusted(0, 3 if self.number else 0, 0, 0), Qt.AlignmentFlag.AlignCenter, self.text)
+        finally:
+            p.end()  # always: a painter that outlives paintEvent can crash Qt on Windows
 
 
 class LayerStack(QWidget):
@@ -128,32 +131,35 @@ class LayerStack(QWidget):
     def paintEvent(self, _e):  # noqa: N802
         t = self.theme
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        clip = QPainterPath()
-        clip.addRoundedRect(r, 6, 6)
-        p.setClipPath(clip)
-        if not self.layers:
-            p.fillRect(r, QColor(t.grid))
-        else:
-            tops = self.layers[:-1]
-            # films get 5 to 11 px by the log of their thickness; the substrate fills the rest
-            hs = [min(11.0, max(5.0, 2.2 * math.log10(max(a or 10.0, 1.0)))) for _, a in tops]
-            scale = min(1.0, (r.height() * 0.62) / sum(hs)) if hs else 1.0
-            y = r.top()
-            for (col, _), h in zip(tops, hs):
-                p.fillRect(QRectF(r.left(), y, r.width(), h * scale), col)
-                y += h * scale
-            p.fillRect(QRectF(r.left(), y, r.width(), r.bottom() - y), self.layers[-1][0])
-            p.setPen(QPen(QColor(t.surface), 1))
-            y = r.top()
-            for h in hs:
-                y += h * scale
-                p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
-        p.setClipping(False)
-        p.setPen(QPen(QColor(t.axis), 1))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(r, 6, 6)
+        try:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+            clip = QPainterPath()
+            clip.addRoundedRect(r, 6, 6)
+            p.setClipPath(clip)
+            if not self.layers:
+                p.fillRect(r, QColor(t.grid))
+            else:
+                tops = self.layers[:-1]
+                # films get 5 to 11 px by the log of their thickness; the substrate fills the rest
+                hs = [min(11.0, max(5.0, 2.2 * math.log10(max(a or 10.0, 1.0)))) for _, a in tops]
+                scale = min(1.0, (r.height() * 0.62) / sum(hs)) if hs else 1.0
+                y = r.top()
+                for (col, _), h in zip(tops, hs):
+                    p.fillRect(QRectF(r.left(), y, r.width(), h * scale), col)
+                    y += h * scale
+                p.fillRect(QRectF(r.left(), y, r.width(), r.bottom() - y), self.layers[-1][0])
+                p.setPen(QPen(QColor(t.surface), 1))
+                y = r.top()
+                for h in hs:
+                    y += h * scale
+                    p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
+            p.setClipping(False)
+            p.setPen(QPen(QColor(t.axis), 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r, 6, 6)
+        finally:
+            p.end()  # always: a painter that outlives paintEvent can crash Qt on Windows
 
 
 class Sparkline(QWidget):
@@ -180,28 +186,31 @@ class Sparkline(QWidget):
             return
         t = self.theme
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(2, 4, -2, -3)
-        n = len(self.y)
-        pts = [QPointF(r.left() + r.width() * i / (n - 1), r.bottom() - r.height() * v) for i, v in enumerate(self.y)]
-        area = QPainterPath(QPointF(r.left(), r.bottom()))
-        for pt in pts:
-            area.lineTo(pt)
-        area.lineTo(QPointF(r.right(), r.bottom()))
-        area.closeSubpath()
-        fill = QColor(t.accent)
-        fill.setAlpha(55)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(fill)
-        p.drawPath(area)
-        line = QPainterPath(pts[0])
-        for pt in pts[1:]:
-            line.lineTo(pt)
-        p.setPen(QPen(QColor(t.accent), 1.6))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(line)
-        p.setPen(QPen(QColor(t.axis), 1))
-        p.drawLine(QPointF(r.left(), r.bottom() + 0.5), QPointF(r.right(), r.bottom() + 0.5))
+        try:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            r = QRectF(self.rect()).adjusted(2, 4, -2, -3)
+            n = len(self.y)
+            pts = [QPointF(r.left() + r.width() * i / (n - 1), r.bottom() - r.height() * v) for i, v in enumerate(self.y)]
+            area = QPainterPath(QPointF(r.left(), r.bottom()))
+            for pt in pts:
+                area.lineTo(pt)
+            area.lineTo(QPointF(r.right(), r.bottom()))
+            area.closeSubpath()
+            fill = QColor(t.accent)
+            fill.setAlpha(55)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(fill)
+            p.drawPath(area)
+            line = QPainterPath(pts[0])
+            for pt in pts[1:]:
+                line.lineTo(pt)
+            p.setPen(QPen(QColor(t.accent), 1.6))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(line)
+            p.setPen(QPen(QColor(t.axis), 1))
+            p.drawLine(QPointF(r.left(), r.bottom() + 0.5), QPointF(r.right(), r.bottom() + 0.5))
+        finally:
+            p.end()  # always: a painter that outlives paintEvent can crash Qt on Windows
 
 
 class PickTile(QToolButton):

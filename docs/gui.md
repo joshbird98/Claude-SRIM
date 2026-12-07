@@ -241,7 +241,8 @@ report and send it with a description of what you were doing:
    was slow before. A red *Recording a performance report* note in the status bar shows that
    it is on.
 3. Close STRATA. The report is saved as a text file (in your local application data folder, in
-   *STRATA\Performance reports* on Windows), and STRATA shows you where.
+   *STRATA\Performance reports* on Windows), and STRATA shows you where. While recording, it is
+   also saved every minute, so a report is there even if STRATA crashes.
 
 The report lists how long each part of start-up took, every freeze with what the program was
 doing at the time, the slowest steps (simulating, saving each kind of file, drawing the
@@ -249,6 +250,11 @@ results), where each thread spent its time, which imports were slow, and facts a
 computer (processor, memory, screen, versions, and the folders STRATA and its library are in).
 It contains no results and no file contents, and it stays on your computer unless you send it.
 Even without recording, any freeze of half a second or more is noted on the Log page.
+
+If STRATA crashes, or stops responding and is closed, it says so the next time it starts and
+points to a *crash record* in the same folder: a short log of what it was doing, with the place
+in the code where every part of it was at the end. Send that file too. A freeze of six seconds
+or more is written into the same log as it happens.
 
 ## Keyboard
 

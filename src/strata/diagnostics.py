@@ -28,7 +28,7 @@ import time
 T0 = time.perf_counter()  # when STRATA's own code started (this module is imported first)
 _WALL0 = time.time()
 recording = os.environ.get("STRATA_PROFILE", "").strip() not in ("", "0")
-SAMPLE_S = float(os.environ.get("STRATA_PROFILE_INTERVAL", "0.004") or 0.004)
+SAMPLE_S = float(os.environ.get("STRATA_PROFILE_INTERVAL", "0.01") or 0.01)
 FREEZE_S = 0.25  # the window counts as frozen when it has not answered for this long
 
 events = collections.deque(maxlen=50000)  # (t, kind, name, thread, duration, fields)
@@ -36,7 +36,9 @@ _open = {}  # thread id -> [(name, t0)], the steps running now
 _freezes = []  # finished freezes (dicts)
 _new_freezes = collections.deque(maxlen=200)
 _gil_waits = []  # times the sampler itself could not run (something held Python's lock)
-_profile = {}  # thread name -> {stack tuple: seconds}
+_profile = {}  # thread name -> {stack of frame ids: seconds}
+_fid = {}  # (file, function, line) -> frame id: stacks are kept as small tuples of ints
+_flist = []
 _imports = []  # (t, seconds, self seconds, module, thread)
 _extra = {}  # facts the app adds (screen, library folder...)
 _beat = [0.0]  # perf_counter of the last heartbeat from the window's thread (0 = no heartbeat yet)
@@ -48,8 +50,22 @@ def now() -> float:
     return time.perf_counter() - T0
 
 
+_log_file = None  # this session's log (see start_session_log)
+
+
+def log(line: str):
+    """A line in this session's log: written at once, so it is there even if STRATA crashes."""
+    f = _log_file
+    if f is not None:
+        try:
+            f.write(f"[{now():9.2f} s] {line}\n")
+        except Exception:
+            pass
+
+
 def mark(name: str, **fields):
     events.append((now(), "mark", name, threading.current_thread().name, 0.0, fields or None))
+    log(name + (f" {fields}" if fields else ""))
 
 
 class span:
@@ -72,6 +88,8 @@ class span:
         if st:
             st.pop()
         events.append((self.t - T0, "span", self.name, threading.current_thread().name, dt, self.fields))
+        if dt >= 0.5:
+            log(f"{self.name} took {dt:.2f} s [{threading.current_thread().name}]" + (f" {self.fields}" if self.fields else ""))
         return False
 
     def __call__(self, f):
@@ -141,6 +159,17 @@ def _stack(frame, depth=48) -> tuple:
     return tuple(reversed(out))  # outermost first
 
 
+def _intern(st: tuple) -> tuple:
+    out = []
+    for fr in st:
+        i = _fid.get(fr)
+        if i is None:
+            i = _fid[fr] = len(_flist)
+            _flist.append(fr)
+        out.append(i)
+    return tuple(out)
+
+
 def _label(fr) -> str:
     return f"{_short(fr[0])}:{fr[2]} {fr[1]}"
 
@@ -186,26 +215,27 @@ class _Sampler(threading.Thread):
         me, main = self.me, self.main
         t = time.perf_counter()
         gap, self.last = t - self.last, t
-        frames = sys._current_frames()
-        names = {th.ident: _thread_name(th.name) for th in threading.enumerate()}
         if gap > 30:  # the computer was asleep (or the process suspended): not a freeze
             self.freeze = None
             _beat[0] = time.perf_counter() if _beat[0] else 0.0
             return
         stalled = _beat[0] > 0 and t - _beat[0] > FREEZE_S
-        stacks = None
-        if self.full or stalled or self.freeze is not None:
-            stacks = {tid: _stack(f) for tid, f in frames.items() if tid != me}
-        if self.full and stacks:
+        held = gap > max(0.1, 25 * self.interval)  # this thread could not run: Python's lock was held
+        if not (self.full or stalled or held or self.freeze is not None):
+            return  # nothing to look at, so no thread's frames are touched
+        names = {th.ident: _thread_name(th.name) for th in threading.enumerate()}  # first: it may wait for a lock
+        frames = sys._current_frames()
+        stacks = {tid: _stack(f) for tid, f in frames.items() if tid != me}
+        # No frame may outlive this line: a frame keeps its local variables alive, and a QPainter kept past
+        # its paintEvent made Qt paint with an active painter (which can crash on Windows).
+        del frames
+        if self.full:
             for tid, st in stacks.items():
                 prof = _profile.setdefault(names.get(tid, str(tid)), {})
-                prof[st] = prof.get(st, 0.0) + gap
-        if gap > max(0.1, 25 * self.interval):  # this thread could not run: Python's lock was held
-            tops = {}
-            for tid, f in frames.items():
-                if tid != me:
-                    st = _stack(f, 12)
-                    tops[names.get(tid, str(tid))] = [_label(fr) for fr in st[-6:]]
+                key = _intern(st)
+                prof[key] = prof.get(key, 0.0) + gap
+        if held:
+            tops = {names.get(tid, str(tid)): [_label(fr) for fr in st[-6:]] for tid, st in stacks.items()}
             _gil_waits.append({"t": round(t - T0 - gap, 3), "s": round(gap, 3), "threads": tops})
         if stalled:
             if self.freeze is None:
@@ -226,6 +256,11 @@ class _Sampler(threading.Thread):
                 fz = _finish_freeze(fz)
                 _freezes.append(fz)
                 _new_freezes.append(fz)
+                if fz["s"] >= 0.5:
+                    log(freeze_line(fz))
+                    for stk in fz.get("stacks", [])[:1]:
+                        for fr in stk["frames"][-8:]:
+                            log(f"    {fr}")
 
 
 def _steps_now(names=None) -> dict:
@@ -554,7 +589,8 @@ def report_text() -> str:
     if _profile:
         w("Where the time went (sampled; 'busy' leaves out time spent waiting)")
         w("-" * 66)
-        for tname, prof in sorted(_profile.items(), key=lambda kv: -sum(kv[1].values())):
+        for tname, iprof in sorted(_profile.items(), key=lambda kv: -sum(kv[1].values())):
+            prof = {tuple(_flist[i] for i in key): s for key, s in iprof.items()}
             busy = {st: s for st, s in prof.items() if not (tname == "MainThread" and _idle(st)) and not _waiting(st)}
             tot = sum(busy.values())
             if tot < 0.05:
@@ -591,10 +627,20 @@ def report_text() -> str:
         "spans": [(round(t, 4), round(d, 4), n, th, f) for t, k, n, th, d, f in evs if k == "span"][-5000:],
         "freezes": fz[:50], "gil_waits": sorted(_gil_waits, key=lambda g: -g["s"])[:50],
         "imports": [(round(t, 4), round(d, 4), round(s, 4), m, th) for t, d, s, m, th in _imports][:2000],
-        "profile": {tn: [(round(s, 4), [_label(fr) for fr in st[-30:]])
-                         for st, s in sorted(prof.items(), key=lambda kv: -kv[1])[:300]]
+        "profile": {tn: [(round(s, 4), [_label(_flist[i]) for i in key[-30:]])
+                         for key, s in sorted(prof.items(), key=lambda kv: -kv[1])[:300]]
                     for tn, prof in _profile.items()},
     }
+    if _log_file is not None:
+        try:
+            _log_file.flush()
+            text = open(_log_file.name, encoding="utf-8", errors="replace").read()
+            w("Session log (what happened, in order; long freezes with every thread's stack)")
+            w("-" * 79)
+            w(text[-200_000:].rstrip())
+            w("")
+        except Exception:
+            pass
     w("Raw data for a closer look")
     w("-" * 26)
     w(json.dumps(raw, default=str, separators=(",", ":")))
@@ -610,17 +656,157 @@ def _waiting(st: tuple) -> bool:
         or st[-1][0].endswith(("threading.py", "queue.py", "selectors.py"))
 
 
+_report_path = None
+
+
 def write_report(path=None):
-    """Write the report; returns its path."""
+    """Write the report; returns its path. While recording, one file per session, rewritten each time."""
+    global _report_path
     from pathlib import Path
 
     if path is None:
+        if _report_path is None or not recording:
+            d = reports_dir()
+            d.mkdir(parents=True, exist_ok=True)
+            _report_path = d / f"strata-performance-{time.strftime('%Y-%m-%d_%H%M%S')}.txt"
+        path = _report_path
+    path = Path(path)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(report_text(), encoding="utf-8")
+    os.replace(tmp, path)  # a crash while writing never leaves half a report
+    log(f"performance report written: {path}")
+    return path
+
+
+# ---------------------------------------------------------------------- the session log (survives crashes)
+_previous_crashes = []
+HANG_DUMP_S = 6.0  # Windows says "Not responding" after 5 s
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            k = ctypes.windll.kernel32
+            k.OpenProcess.restype = wintypes.HANDLE
+            k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return False
+            code = wintypes.DWORD()
+            k.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+            ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+            k.CloseHandle.argtypes = [wintypes.HANDLE]
+            k.CloseHandle(h)
+            return bool(ok) and code.value == 259  # STILL_ACTIVE
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+
+def start_session_log():
+    """Open this session's log. If STRATA then crashes, faulthandler writes every thread's Python stack
+    into it; a log left by an earlier session that did not end cleanly is kept as a crash record."""
+    global _log_file
+    import faulthandler
+    import re
+
+    try:
         d = reports_dir()
         d.mkdir(parents=True, exist_ok=True)
-        path = d / f"strata-performance-{time.strftime('%Y-%m-%d_%H%M%S')}.txt"
-    path = Path(path)
-    path.write_text(report_text(), encoding="utf-8")
-    return path
+        for old in d.glob("strata-session-*.log"):
+            m = re.search(r"-(\d+)\.log$", old.name)
+            if m and int(m.group(1)) != os.getpid() and _pid_alive(int(m.group(1))):
+                continue  # another STRATA that is still open
+            try:
+                text = old.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            when = time.strftime('%Y-%m-%d_%H%M%S', time.localtime(old.stat().st_mtime))
+            if "session ended cleanly" in text[-300:]:
+                if "Timeout (" in text:  # it froze for a while (faulthandler wrote the stacks), then recovered
+                    os.replace(old, d / f"strata-hang-{when}.txt")
+                else:
+                    old.unlink(missing_ok=True)
+                continue
+            keep = d / f"strata-crash-{when}.txt"
+            try:
+                os.replace(old, keep)
+                _previous_crashes.append(keep)
+            except OSError:
+                pass
+        _log_file = open(d / f"strata-session-{os.getpid()}.log", "w", encoding="utf-8", buffering=1)
+        _log_file.write(f"STRATA session log: started {time.strftime('%Y-%m-%d %H:%M:%S')}, pid {os.getpid()}, "
+                        f"recording {'on' if recording else 'off'}, Python {sys.version.split()[0]}, "
+                        f"{platform.platform()}\n")
+        faulthandler.enable(file=_log_file, all_threads=True)
+        _hook_thread_exceptions()
+    except Exception:
+        _log_file = None
+
+
+def _hook_thread_exceptions():
+    import traceback
+
+    old = getattr(threading, "excepthook", None)
+
+    def hook(args):
+        log(f"error in thread {getattr(args.thread, 'name', '?')}:\n" + "".join(
+            traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
+        if old is not None:
+            old(args)
+
+    threading.excepthook = hook
+
+
+def log_exception(exc_type, value, tb):
+    import traceback
+
+    log("error:\n" + "".join(traceback.format_exception(exc_type, value, tb)))
+
+
+def arm_hang_dump():
+    """Called every second from the window's thread. If that thread then stops answering for HANG_DUMP_S
+    seconds, faulthandler, which needs no Python lock, writes every thread's stack into the session log."""
+    if _log_file is not None:
+        import faulthandler
+
+        try:
+            faulthandler.dump_traceback_later(HANG_DUMP_S, repeat=False, file=_log_file, exit=False)
+        except Exception:
+            pass
+
+
+def disarm_hang_dump():
+    import faulthandler
+
+    try:
+        faulthandler.cancel_dump_traceback_later()
+    except Exception:
+        pass
+
+
+def end_session_log():
+    global _log_file
+    if _log_file is not None:
+        import faulthandler
+
+        disarm_hang_dump()
+        log("session ended cleanly")
+        try:
+            faulthandler.disable()
+            _log_file.close()
+        except Exception:
+            pass
+        _log_file = None
+
+
+def previous_crashes() -> list:
+    """Crash records found at start-up: earlier sessions that did not end cleanly."""
+    return list(_previous_crashes)
 
 
 def relaunch_recording(argv=None) -> int:

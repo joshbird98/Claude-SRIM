@@ -20,6 +20,8 @@ MATERIALS = [
     ("Oxides and nitrides", "Silicon dioxide (thermal oxide, fused silica)", "SiO2", 2.20),
     ("Oxides and nitrides", "Silicon dioxide (quartz)", "SiO2", 2.65),
     ("Oxides and nitrides", "Silicon nitride", "Si3N4", 3.17),
+    ("Oxides and nitrides", "Boron nitride, hexagonal (hBN)", "BN", 2.1),
+    ("Oxides and nitrides", "Boron nitride, cubic (cBN)", "BN", 3.45),
     ("Oxides and nitrides", "Sapphire / alumina", "Al2O3", 3.98),
     ("Oxides and nitrides", "Titanium dioxide (rutile)", "TiO2", 4.23),
     ("Oxides and nitrides", "Hafnium dioxide", "HfO2", 9.68),

@@ -200,46 +200,48 @@ class PeriodicTable(QWidget):
     def paintEvent(self, _e):  # noqa: N802
         t = self.theme
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        big = QFont(self.font())
-        big.setPointSizeF(max(self.cell / 3.2, 8.0))
-        big.setBold(True)
-        small = QFont(self.font())
-        small.setPointSizeF(max(self.cell / 6.0, 5.5))
-        base = "#ffffff" if not t.dark else "#1c1c1c"
-        tint = 0.80 if not t.dark else 0.70
-        for z in range(1, MAX_Z + 1):
-            r = self.rect_of(z)
-            el = E.get(z)
-            sel = z in self._selected
-            dim = self._matches is not None and z not in self._matches
-            bg = QColor(t.accent) if sel else _mix(_HUE[family(z)], base, tint)
-            fg = QColor(t.accent_text) if sel else QColor(t.text)
-            sub = QColor(t.accent_text) if sel else QColor(t.text2)
-            if dim:
-                for col in (bg, fg, sub):
-                    col.setAlpha(60)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(bg)
-            p.drawRoundedRect(r, 5, 5)
-            if z == self._hover and not sel:
-                p.setPen(QPen(QColor(t.accent), 1.6))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawRoundedRect(r.adjusted(0.8, 0.8, -0.8, -0.8), 5, 5)
-            p.setPen(sub)
+        try:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            big = QFont(self.font())
+            big.setPointSizeF(max(self.cell / 3.2, 8.0))
+            big.setBold(True)
+            small = QFont(self.font())
+            small.setPointSizeF(max(self.cell / 6.0, 5.5))
+            base = "#ffffff" if not t.dark else "#1c1c1c"
+            tint = 0.80 if not t.dark else 0.70
+            for z in range(1, MAX_Z + 1):
+                r = self.rect_of(z)
+                el = E.get(z)
+                sel = z in self._selected
+                dim = self._matches is not None and z not in self._matches
+                bg = QColor(t.accent) if sel else _mix(_HUE[family(z)], base, tint)
+                fg = QColor(t.accent_text) if sel else QColor(t.text)
+                sub = QColor(t.accent_text) if sel else QColor(t.text2)
+                if dim:
+                    for col in (bg, fg, sub):
+                        col.setAlpha(60)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(bg)
+                p.drawRoundedRect(r, 5, 5)
+                if z == self._hover and not sel:
+                    p.setPen(QPen(QColor(t.accent), 1.6))
+                    p.setBrush(Qt.BrushStyle.NoBrush)
+                    p.drawRoundedRect(r.adjusted(0.8, 0.8, -0.8, -0.8), 5, 5)
+                p.setPen(sub)
+                p.setFont(small)
+                p.drawText(r.adjusted(3, 1, -2, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, str(z))
+                p.setPen(fg)
+                p.setFont(big)
+                p.drawText(r.adjusted(0, self.cell * 0.18, 0, 0), Qt.AlignmentFlag.AlignCenter, el.symbol)
+            # where the f-block rows belong
             p.setFont(small)
-            p.drawText(r.adjusted(3, 1, -2, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, str(z))
-            p.setPen(fg)
-            p.setFont(big)
-            p.drawText(r.adjusted(0, self.cell * 0.18, 0, 0), Qt.AlignmentFlag.AlignCenter, el.symbol)
-        # where the f-block rows belong
-        p.setFont(small)
-        p.setPen(QColor(t.text2))
-        for row, text in ((5, "57–71"), (6, "89–92")):
-            s, g = self.cell, self.GAP
-            r = QRectF(1 + 2 * (s + g), 1 + row * (s + g), s, s)
-            p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
-        p.end()
+            p.setPen(QColor(t.text2))
+            for row, text in ((5, "57–71"), (6, "89–92")):
+                s, g = self.cell, self.GAP
+                r = QRectF(1 + 2 * (s + g), 1 + row * (s + g), s, s)
+                p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
+        finally:
+            p.end()
 
     def mouseMoveEvent(self, e):  # noqa: N802
         z = self.z_at(e.position())
@@ -280,25 +282,27 @@ class Legend(QWidget):
     def paintEvent(self, _e):  # noqa: N802
         t = self.theme
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        f = QFont(self.font())
-        f.setPointSizeF(max(f.pointSizeF() - 1.5, 6.5))
-        p.setFont(f)
-        fm = p.fontMetrics()
-        x, y = 0, 0
-        base = "#ffffff" if not t.dark else "#1c1c1c"
-        tint = 0.80 if not t.dark else 0.70
-        for key, label, hue in FAMILIES:
-            w = fm.horizontalAdvance(label)
-            if x + 14 + w > self.width() and x > 0:
-                x, y = 0, y + 17
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_mix(hue, base, tint - 0.15))
-            p.drawRoundedRect(QRectF(x, y + 3, 10, 10), 2, 2)
-            p.setPen(QColor(t.text2))
-            p.drawText(QRectF(x + 13, y, w + 2, 16), Qt.AlignmentFlag.AlignVCenter, label)
-            x += 13 + w + 12
-        p.end()
+        try:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            f = QFont(self.font())
+            f.setPointSizeF(max(f.pointSizeF() - 1.5, 6.5))
+            p.setFont(f)
+            fm = p.fontMetrics()
+            x, y = 0, 0
+            base = "#ffffff" if not t.dark else "#1c1c1c"
+            tint = 0.80 if not t.dark else 0.70
+            for key, label, hue in FAMILIES:
+                w = fm.horizontalAdvance(label)
+                if x + 14 + w > self.width() and x > 0:
+                    x, y = 0, y + 17
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(_mix(hue, base, tint - 0.15))
+                p.drawRoundedRect(QRectF(x, y + 3, 10, 10), 2, 2)
+                p.setPen(QColor(t.text2))
+                p.drawText(QRectF(x + 13, y, w + 2, 16), Qt.AlignmentFlag.AlignVCenter, label)
+                x += 13 + w + 12
+        finally:
+            p.end()
 
 
 class _Popup(QFrame):

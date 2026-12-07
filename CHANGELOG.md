@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.1 – 2026-12-07
+
+- Fixed a crash, most likely while recording a performance report: the freeze watchdog briefly
+  held on to the window's drawing code, and a painter that outlived its paint could crash Qt on
+  Windows. The watchdog now only looks when the window is stuck, keeps nothing, and every
+  picture ends its painting itself.
+- Crashes leave a record. Each session keeps a log that is written as things happen; if STRATA
+  crashes, or stops responding for six seconds, the place in the code where every part of it
+  was is added to that log, and the next start says where the file is. While recording, the
+  performance report is saved every minute, and it includes the log.
+- Recording a report slows STRATA down less (it samples every 10 ms instead of 4, and keeps
+  far less in memory), and the chart library loads after the first estimate instead of
+  during it.
+- `ions.csv` and `sputtered.csv` are written in less than half the time (the same bytes as
+  before), which also keeps the window livelier while a batch saves its runs.
+- Boron nitride (hexagonal and cubic) is in the list of materials.
+
 ## 0.5.0 – 2026-12-07
 
 - **No more hanging after a run.** The results appear the moment the last ion is done; the

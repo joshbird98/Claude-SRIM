@@ -98,14 +98,19 @@ class PreviewWorker(QObject):
                     pass
             self.engine = True
             D.mark("engine: ready")
-            self._finished.emit()
-            if not self.charts:  # the chart library, while the first estimate runs: not in the window's thread
-                threading.Thread(target=self._load_charts, daemon=True, name="strata-charts").start()
-            else:
+            if self.charts:
                 _settle()
+            self._finished.emit()
 
         self._thread = threading.Thread(target=work, daemon=True, name="strata-engine")
         self._thread.start()
+
+    def load_charts(self):
+        """Load the chart library in the background (after the first estimate is on screen: loading it holds
+        Python's lock much of the time, which slowed drawing that estimate)."""
+        if not self.charts and not getattr(self, "_charts_loading", False):
+            self._charts_loading = True
+            threading.Thread(target=self._load_charts, daemon=True, name="strata-charts").start()
 
     def _load_charts(self):
         with D.span("charts: load pyqtgraph"):

@@ -18,6 +18,7 @@ def main(argv=None) -> int:
         if not D.recording:  # record from the very start: a new process with recording on
             return D.relaunch_recording(argv[1:])
         argv = [a for a in argv if a != "--profile"]
+    D.start_session_log()  # a crash or a long freeze leaves a record (see diagnostics)
     D.mark("gui: main()")
     try:
         from PySide6.QtWidgets import QApplication
@@ -56,6 +57,10 @@ def main(argv=None) -> int:
     install_excepthook(win)
     win.show()
     D.mark("gui: window shown")
+    if D.previous_crashes():
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(1500, lambda: win.show_crash_notice(D.previous_crashes()))
     code = D.run_event_loop(app)
     if D.recording:  # the report, once the window has closed
         try:
@@ -63,4 +68,5 @@ def main(argv=None) -> int:
             print(f"Performance report: {out}")
         except Exception as e:
             print(f"Could not write the performance report: {e}", file=sys.stderr)
+    D.end_session_log()
     return code
