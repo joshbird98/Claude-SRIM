@@ -13,7 +13,7 @@ STRATA checks for new versions itself and installs them with one click or one ke
 ```text
 > strata update
 Checking git clone at C:\Users\lenovo\Claude-SRIM...
-STRATA 0.3.0 is available (you have 0.2.0).
+STRATA 0.4.0 is available (you have 0.3.0).
 What's new:
   - Molecular ions. Type a molecule as the ion: N2, 15N2, 13CO2, BF2, CN, C2N3.
     Each atom gets its share of the energy by mass, and STRATA follows them all from the same

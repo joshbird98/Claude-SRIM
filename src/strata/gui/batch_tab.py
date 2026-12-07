@@ -1,4 +1,4 @@
-"""Batch tab: vary parameters of the job on the left, run every combination, compare."""
+"""Batch tab: vary parameters of the job in the setup bar, run every combination, compare."""
 
 from __future__ import annotations
 
@@ -73,9 +73,9 @@ class BatchTab(QWidget):
         self.params = []
         self.outdir = None
 
-        intro = QLabel("Runs the job set up on the left once for every combination of the values below, then writes "
-                       "a summary table, an Excel workbook with charts and a batch report. Each run also gets its own "
-                       "folder and report, and the whole batch appears in the Library.", objectName="Muted")
+        intro = QLabel("Runs the setup above once for each combination of the values below. Every run is saved "
+                       "with its report, and the batch adds a summary table, an Excel workbook and a batch report.",
+                       objectName="Muted")
         intro.setWordWrap(True)
 
         self.sweep = CopyTable(0, 2)
@@ -98,8 +98,8 @@ class BatchTab(QWidget):
         self.dest = QLabel("", objectName="Muted")
         self.dest.setWordWrap(True)
 
-        self.run_btn = QPushButton("Run batch")
-        self.run_btn.setDefault(True)
+        self.run_btn = QPushButton("Run batch", objectName="Primary")
+        self.run_btn.setMinimumWidth(96)
         self.run_btn.clicked.connect(self.run_clicked)
         self.stop_btn = QPushButton("Stop")
         self.stop_btn.setEnabled(False)
@@ -120,8 +120,8 @@ class BatchTab(QWidget):
         self.bar = QProgressBar()
         self.bar.setVisible(False)
 
-        self.metric = QComboBox()
-        self.metric.currentIndexChanged.connect(self.refresh_chart)
+        self.metric_box = QComboBox()  # not "metric": that name is a Qt drawing method
+        self.metric_box.currentIndexChanged.connect(self.refresh_chart)
         self.group = QComboBox()
         self.group.currentIndexChanged.connect(self.refresh_chart)
         self.group_label = QLabel("Group")
@@ -146,13 +146,13 @@ class BatchTab(QWidget):
         r.addSpacing(12)
         r.addWidget(QLabel("Runs:"))
         r.addWidget(self.combine)
-        r.addWidget(self.count, 1)
+        r.addWidget(self.count)
+        r.addStretch(1)
+        r.addWidget(self.run_btn)
+        r.addWidget(self.stop_btn)
         tl.addLayout(r)
-        tl.addWidget(self.dest)
         b = QHBoxLayout()
-        for w in (self.run_btn, self.stop_btn):
-            b.addWidget(w)
-        b.addStretch(1)
+        b.addWidget(self.dest, 1)
         for w in (self.open_btn, self.save_btn, self.report_btn, self.folder_btn):
             b.addWidget(w)
         tl.addLayout(b)
@@ -164,9 +164,13 @@ class BatchTab(QWidget):
         bl.setContentsMargins(12, 4, 12, 12)
         c = QHBoxLayout()
         c.addWidget(QLabel("Chart"))
-        c.addWidget(self.metric, 1)
+        c.addWidget(self.metric_box)
+        c.addSpacing(12)
         c.addWidget(self.group_label)
-        c.addWidget(self.group, 1)
+        c.addWidget(self.group)
+        c.addStretch(1)
+        self.metric_box.setMinimumWidth(240)
+        self.group.setMinimumWidth(160)
         bl.addLayout(c)
         split = QSplitter(Qt.Orientation.Vertical)
         split.addWidget(self.chart)
@@ -364,15 +368,15 @@ class BatchTab(QWidget):
         self.table.resizeColumnsToContents()
 
     def _fill_metric_choices(self):
-        cur = self.metric.currentData()
-        self.metric.blockSignals(True)
-        self.metric.clear()
+        cur = self.metric_box.currentData()
+        self.metric_box.blockSignals(True)
+        self.metric_box.clear()
         for m in METRICS:
-            self.metric.addItem(m["label"], m["key"])
-        self.metric.addItem("Ion distributions", "profiles")
-        i = self.metric.findData(cur)
-        self.metric.setCurrentIndex(max(i, 0))
-        self.metric.blockSignals(False)
+            self.metric_box.addItem(m["label"], m["key"])
+        self.metric_box.addItem("Ion distributions", "profiles")
+        i = self.metric_box.findData(cur)
+        self.metric_box.setCurrentIndex(max(i, 0))
+        self.metric_box.blockSignals(False)
 
     def _axes(self):
         runs = [dict(r, params=dict(r["params"])) for r in self.runs]
@@ -415,7 +419,7 @@ class BatchTab(QWidget):
             self.group_label.setVisible(False)
             return
         np_, gp = self._axes()
-        key = self.metric.currentData()
+        key = self.metric_box.currentData()
         t = self.theme
         groups = self._groups(np_, gp)
         if key == "profiles":

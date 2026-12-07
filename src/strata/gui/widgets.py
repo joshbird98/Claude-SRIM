@@ -44,6 +44,15 @@ class NumberSpin(QDoubleSpinBox):
     def textFromValue(self, v):  # noqa: N802 (Qt API)
         return fmt_number(v, self._digits)
 
+    def sizeHint(self):  # noqa: N802 (Qt API)
+        """Room for five digits and the unit. Qt sizes a spin box from its range's end values, which print
+        short here ('1e8'), so '10000 keV' was cut off."""
+        s = super().sizeHint()
+        w = self.fontMetrics().horizontalAdvance("88888" + self.suffix()) + 14
+        if self.buttonSymbols() != QAbstractSpinBox.ButtonSymbols.NoButtons:
+            w += 20
+        return s.expandedTo(QSize(w, s.height()))
+
     def valueFromText(self, text):  # noqa: N802
         t = text.replace(self.suffix(), "").replace(self.prefix(), "").replace(",", "").strip()
         try:
@@ -145,16 +154,20 @@ class TileGrid(QWidget):
     def set_tiles(self, tiles):
         """tiles: list of dicts with label, value, note."""
         while len(self._tiles) < len(tiles):
-            self._tiles.append(Tile())
+            # a parent from the start: a parentless tile made visible is a window for a moment, which flickers
+            # and closes any open pop-up (the periodic table vanished when an estimate came in)
+            self._tiles.append(Tile(parent=self))
         for i, t in enumerate(self._tiles):
             self._grid.removeWidget(t)
             t.setVisible(i < len(tiles))
+        rows = max(1, -(-len(tiles) // self._columns))
+        cols = max(1, -(-len(tiles) // rows))  # even rows: 7 tiles as 4 + 3, not 6 + 1
         for i, d in enumerate(tiles):
             t = self._tiles[i]
             t.set(d.get("label", ""), d.get("value", ""), d.get("note") or "")
-            self._grid.addWidget(t, i // self._columns, i % self._columns)
-        for c in range(self._columns):
-            self._grid.setColumnStretch(c, 1)
+            self._grid.addWidget(t, i // cols, i % cols)
+        for c in range(max(self._columns, self._grid.columnCount())):
+            self._grid.setColumnStretch(c, 1 if c < cols else 0)
 
 
 class Section(QWidget):

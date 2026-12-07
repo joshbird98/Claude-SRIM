@@ -70,8 +70,8 @@ number (an isotope); a number after it is a count.
 | `Si-28`, `28Si`, `boron` | single atoms, as before |
 
 `H2` and `H3` are always read as molecules. For a single deuterium or tritium atom, type
-`D`, `T`, `2H` or `H-2`. The desktop app shows how it read the formula just below the
-*Species* box, for example *"13C + 2 O (44.99 u): 13C 8.67 keV, O 10.66 keV each"*.
+`D`, `T`, `2H` or `H-2`. The desktop app shows how it read the formula in the ion box of the
+setup bar, for example *¹³C at 8.67 + 2 O at 10.7 keV* for ¹³CO₂ at 30 keV.
 
 ## The results
 
@@ -117,10 +117,12 @@ Two things to read from this:
 
 ## Where to find it
 
-- **Desktop app**: type the molecule in *Species*. The line below the box shows how the
-  energy is shared; *Mass* is greyed out because each atom keeps its own mass. Results add
-  a *Distances between atoms of one molecule* view, per-species profiles, and positions
-  coloured by species. See [Desktop app](gui.md).
+- **Desktop app**: type the molecule into the ion box of the setup bar (or into the search
+  box of its periodic table). The ion box shows how the energy is shared, and the estimate
+  beside it gives the range of each kind of atom and how far apart the atoms of one molecule
+  end up. *Mass* in the More settings panel is greyed out because each atom keeps its own
+  mass. Results add a *Distances between atoms of one molecule* view, per-species profiles,
+  and positions coloured by species. See [Desktop app](gui.md).
 - **Command line**: `strata run`, `strata new -i N2,CN2,C2N3 ...` and `strata batch` all
   take molecules. `strata stopping` takes single atoms only; asked for a molecule, it says
   which atoms and energies to look up. See [Command line](cli.md).

@@ -5,7 +5,7 @@ uses the same engine as the command line and writes the same files, so you can m
 open a job file you wrote by hand, or save one from the app and run it later with
 `strata run` or `strata batch`.
 
-![The STRATA window after a full-cascade run of P into SiO2 on Si](images/gui-summary.png)
+![The STRATA window: B at 50 keV into Si, with the estimate beside it](images/gui-estimate.png)
 
 ## Install and start
 
@@ -35,63 +35,100 @@ pinned icon share one taskbar button. Run `strata shortcut` again if you reinsta
 Python, and `strata shortcut --remove` to take it away. **Help › Add STRATA to the Start menu**
 in the app does the same. (A proper installer is planned; see the [plan](plan.md).)
 
-The first run after installing compiles the simulation engine, which takes about a minute.
-The app starts this in the background as soon as it opens, so it is usually done by the time
-you press Run. After that the compiled engine is cached.
+The window opens in about half a second. The simulation engine loads in the background while
+you set up the run, which takes a second or two; until then the estimate box says *starting the
+engine*. The first start after installing or updating also compiles the engine, which takes
+about a minute, and after that the compiled engine is cached.
 
-## Setting up a run
+## The setup bar
 
-The panel on the left holds everything that defines a run. It is saved with **File › Save**
-as an ordinary [job file](job-files.md) (TOML or JSON), and the app reopens where you left
-off.
+The bar at the top of the window reads as a sentence: *ion* at *energy* into *target*. Beside
+it, the **estimate** gives the range of that setup as you type, and **Run** does the full
+calculation.
 
-**This run** says where the run belongs in the [library](library.md): a project and an
-experiment (pick one, or type a new name), an optional title, notes on what the run is for, and
-tags. Every run is then filed automatically, so you never have to think about folders or file
-names.
+**Ion.** Click the ion box to open the periodic table, then click an element, or type a
+symbol, a name or an isotope (`B`, `boron`, `10B`, `Si-28`) and press Enter. You can also start
+typing as soon as the ion box has the focus. Hover over an element for its mass, density and
+natural isotopes, and right-click it to choose one of the isotopes. `D` and `T` stand for
+deuterium and tritium. Your recent ions sit along the bottom, and Esc closes the table.
 
-**Ion.** Type a symbol, a name or an isotope (`B`, `boron`, `Si-28`, `28Si`); the line under
-it confirms what STRATA understood and which mass it will use. Leave *Mass* at *default* for
-the most abundant isotope (or the isotope you named).
+A molecule works too: type `N2`, `15N2`, `13CO2`, `BF2` or `C2N3`. The ion box then shows what
+each atom gets (*2 N at 5 keV* for N₂ at 10 keV). See [Molecular ions](molecules.md) for how
+molecules are simulated.
 
-A molecule works too: `N2`, `15N2`, `13CO2`, `BF2`, `C2N3`. The line under the box then shows
-each atom's share of the energy (*"Molecule: 13C + 2 O (44.99 u): 13C 8.67 keV, O 10.66 keV
-each"*), and *Mass* is greyed out because every atom keeps its own. See
-[Molecular ions](molecules.md) for how molecules are simulated.
+![Choosing the ion from the periodic table](images/gui-ion-picker.png)
 
-**Target.** Layers are listed from the surface down. Click a cell to edit it:
+**Energy** is in keV. Type a number, or use the arrow keys or the mouse wheel. For a molecule
+it is the energy of the whole molecule.
 
-- *Thickness* takes units (`200 nm`, `1.5 um`, `5000 A`). The last layer can be `auto`, which
+**Target.** Click the target box to edit the layers. They are listed from the surface down
+along the top of the pop-up; click one to edit it.
+
+- Pick a common material from the list on the left (semiconductors, oxides and nitrides,
+  metals, polymers), or type a formula: `Si`, `SiO2`, `Al2O3`, or `28Si` for an isotope.
+  Clicking elements in the periodic table types the formula for you: Si, then O twice, gives
+  SiO₂.
+- *Density* is in g/cm³. A material from the list brings its typical density, and a single
+  element has SRIM's value until you type another. Check it for your own samples: deposited
+  films are often less dense than bulk crystals.
+- *Thickness* takes units (`20 nm`, `1.5 um`, `5000 A`). The last layer can be `auto`, which
   makes it thick enough to stop the ion (three times its path length), worked out again for
   every run of a batch.
-- *Density* in g/cm³. A grey value is the element's default (SRIM's value); type a number to
-  change it. Compounds need a density.
-- *Composition* is a chemical formula: `Si`, `SiO2`, `Al2O3`, or `28Si` for an isotope.
-- **Material ▾** sets the selected layer to a common material with a typical density
-  (silicon, diamond, sapphire, oxides, nitrides, metals, polymers). Check the density for your
-  own samples: deposited films are often less dense than bulk crystals.
+- **+ Layer on top** adds a 10 nm SiO₂ layer above the selected one, ready to change into the
+  cap or film you have, and **Remove layer** takes the selected layer away.
 
-The table below the layers shows the elements of the selected layer. Grey values are defaults;
-type a value to set the mass or the displacement (Ed), lattice binding (El) or surface binding
-(Es) energy, and clear the cell to go back to the default.
+![Editing the target: a 20 nm SiO2 cap on Si](images/gui-target-picker.png)
 
-**Simulation.** *Calculation* chooses between the same modes as SRIM (see
-[Getting started](getting-started.md#choosing-a-calculation-mode)). *Threads* defaults to all
-the cores. The same *Seed* and settings always give the same result. *Advanced physics
-settings* holds the options described in [Job files](job-files.md); hover over any of them for
-an explanation.
+**The estimate.** Each time you change the setup, STRATA runs 2,000 ions in the background,
+which takes a fraction of a second, and shows the projected range and straggling, the peak
+depth, the lateral range, the share of ions backscattered and the vacancies per ion. The
+Results page shows the same estimate with the ion distribution until you press Run. An
+estimate is never saved, and it has a few per cent of statistical scatter, so use Run for
+numbers you will keep. For a molecule it gives the range of each kind of atom and how far
+apart the atoms of one molecule end up.
 
-**Output.** Give a *Fluence* to get concentrations (atoms/cm³) and dpa as well as per-ion
-profiles. With *Save every run in the library* ticked, each run is filed in its own folder
-(named after the date and the run, never overwriting an earlier one) with the formats ticked
-below. If you untick it, **Save to library** files the last run later, and
-**File › Export results to a folder…** writes the files anywhere you like.
+Under the ion, energy and target are the other settings most runs need:
+
+- *Tilt*, the angle of incidence from the surface normal.
+- *Calculation*, the same modes as SRIM (hover over each for a description, or see
+  [Getting started](getting-started.md#choosing-a-calculation-mode)). **Quick** gives the ion
+  distribution and a Kinchin-Pease damage estimate in seconds, **Full cascades** follows every
+  recoil, **Monolayer** is for sputtering, and **Ions only** skips the damage.
+- *Ions*, how many to simulate.
+- *Fluence* (optional). With a fluence, the results include concentrations (atoms/cm³) and dpa.
+
+On the right, **Project › Experiment** shows where the run will be filed in the
+[library](library.md). Click it to change it or to add a title, notes or tags.
+
+## More settings
+
+**More settings** (F9) opens a panel on the right with everything else.
+
+- **Target layers.** The layer table, and the elements of the selected layer. Grey values are
+  defaults; type a value to set an element's mass or its displacement (Ed), lattice binding
+  (El) or surface binding (Es) energy, and clear the cell to go back to the default. *Gas* and
+  *Compound corr.* are SRIM's options of the same names.
+- **Saving in the library.** The project and experiment (pick one, or type a new name), an
+  optional title, notes on what the run is for, tags, and the files to write. With *Save every
+  run in the library* ticked, each run is filed in its own folder, named after the date and the
+  run, so nothing is ever overwritten. If you untick it, **Save to library** files the last run
+  later, and **Export…** writes its files anywhere you like.
+- **Ion.** The mass. Leave it at *default* for the most abundant isotope (or the isotope you
+  named).
+- **Calculation.** *Threads* (all the cores unless you say otherwise), the random *Seed* (the
+  same seed and settings always give the same result) and the *Advanced physics settings*
+  described in [Job files](job-files.md). Hover over any of them for an explanation.
+
+![The More settings panel beside the results](images/gui-more-settings.png)
+
+**File › Save** writes the whole setup as an ordinary [job file](job-files.md) (TOML or JSON),
+and the app reopens where you left off.
 
 ## Running
 
-Press **Run** (F5). The Summary tab updates as the ions finish: range statistics, damage and
-the ion distribution build up live, and the status bar shows the speed and the time left.
-**Stop** (Shift+F5) ends the run early and keeps the ions finished so far.
+Press **Run** (F5). It turns into **Stop** (Shift+F5), which ends the run early and keeps the
+ions finished so far. The Results page updates as the ions finish: range statistics, damage
+and the ion distribution build up live, and the status bar shows the speed and the time left.
 
 When the run finishes:
 
@@ -101,8 +138,14 @@ When the run finishes:
   dpa and energy loss against depth, with the layer boundaries marked. Tick *Log scale* for
   tails, or *Statistical error* to shade one standard error of the Monte Carlo estimate.
 - **Ion positions** shows where each ion stopped, from the side or along the beam.
-- **Open report** opens the run's [HTML report](batch.md#the-single-run-report) in your browser, and
-  **Open results folder** the folder with all the files.
+- **Report** opens the run's [HTML report](batch.md#the-single-run-report) in your browser,
+  **Folder** opens the folder with all its files, and **Export…** copies them elsewhere.
+
+![The Results page after a full-cascade run of P into SiO2 on Si](images/gui-summary.png)
+
+If you change the setup after a run, a bar above the results says that they no longer match
+it, with **Show the estimate** for the new setup and **Run again**. Change it back and the bar
+goes away.
 
 ![Vacancy profiles of the same run, per element and in total](images/gui-profiles.png)
 
@@ -124,17 +167,18 @@ in the app can be copied with Ctrl+C.
 
 ## The library
 
-The **Library** tab lists every run and batch, filed by project and experiment, with their
+The **Library** page lists every run and batch, filed by project and experiment, with their
 notes and key results. Search it, reopen any run with all its plots, load an old setup to run
 it again, move and rename things, and select several runs to compare them: their profiles are
-overlaid and a table shows exactly which settings differ. See [The library](library.md).
+overlaid and a table shows exactly which settings differ. The Library and Log pages use the
+whole window, so the setup bar steps aside while they are open. See [The library](library.md).
 
-![The Library tab](images/gui-library.png)
+![The Library page](images/gui-library.png)
 
 ## Batch runs
 
-The **Batch** tab runs the job on the left once for every combination of the values you list,
-for example several energies and ions. Pick a parameter (or type a path into the job, as
+The **Batch** page runs the setup in the bar once for every combination of the values you
+list, for example several energies and ions. Pick a parameter (or type a path into the job, as
 described in [Batch runs](batch.md)), type the values separated by commas and press
 **Run batch**. Choose *pair the lists in order* instead of *every combination* to step two
 parameters together.
@@ -142,7 +186,7 @@ parameters together.
 As each run finishes, it is added to the table, and the chart compares any result (projected
 range, straggling, vacancies, sputtering yield, peak concentration...) across the batch, or
 overlays the ion distributions. Double-click a run to open its report. The batch is filed in
-the library under the project and experiment set on the left, with the same
+the library under the project and experiment shown in the setup bar, with the same
 `batch_summary.csv`, `batch_summary.xlsx` (with charts) and `batch_report.html` as
 `strata batch`, and a copy of the batch file. **Save batch file…** writes the job and its
 sweep as a file you can run again from the app or with `strata batch`.
@@ -151,9 +195,10 @@ sweep as a file you can run again from the app or with `strata batch`.
 
 ## Stopping powers
 
-The **Stopping powers** tab plots the electronic, nuclear and total stopping of the ion in any
-of the layers, like SRIM's SR Module, in eV/(10¹⁵ atoms/cm²), keV/µm, MeV·cm²/mg or eV/Å. It
-uses the same stopping tables as the simulations, so it shows exactly what the runs use.
+The **Stopping powers** page plots the electronic, nuclear and total stopping of the ion in the
+setup bar in any layer of the target, like SRIM's SR Module, in eV/(10¹⁵ atoms/cm²), keV/µm,
+MeV·cm²/mg or eV/Å. It uses the same stopping tables as the simulations, so it shows exactly
+what the runs use.
 
 ![Stopping powers in the dark theme](images/gui-stopping-dark.png)
 
@@ -167,13 +212,26 @@ installs when you next close STRATA.) **What's new** lists the changes; **Not no
 bar until tomorrow. *Help → Check for updates* checks straight away and holds the update
 settings. See [Updating STRATA](updating.md).
 
+## Keyboard
+
+| Keys | Does |
+|---|---|
+| F5, Shift+F5 | Run, Stop |
+| Ctrl+F5 | Run the batch |
+| F9 | Open or close the More settings panel |
+| Ctrl+1 to Ctrl+5 | Results, Batch, Stopping powers, Library, Log |
+| Ctrl+N, Ctrl+O, Ctrl+S | New setup, open a file, save the setup |
+| Ctrl+R | Save the last run to the library |
+| Enter or ↓ on the ion or target box | Open its pop-up (typing opens it too) |
+| Esc | Close a pop-up |
+
 ## Files and settings
 
 - **File › Open** reads STRATA job files (`.toml`, `.json`), batch files (a job with a
-  `[sweep]` table, which opens in the Batch tab) and SRIM `TRIM.IN` files. You can also drop a
+  `[sweep]` table, which opens on the Batch page) and SRIM `TRIM.IN` files. You can also drop a
   file onto the window. **File › Open a saved run…** reopens a run folder.
   **File › Export TRIM.IN** writes the setup for SRIM itself.
-- **View › Setup panel** (F9) hides the setup panel to give the results or the library more room.
 - **View › Theme** follows the system's light or dark setting, or keeps one of them.
-- The window size, the last setup and the recent files are remembered between sessions.
-- The **Log** tab records every run, where its files went and any error messages.
+- The window size, the last setup, the recent files and your recent ions are remembered between
+  sessions.
+- The **Log** page records every run, where its files went and any error messages.

@@ -48,7 +48,15 @@ class Element:
         for iso in self.isotopes:
             if iso["A"] == A:
                 return iso["mass"]
+        if (self.symbol, A) in _UNSTABLE:
+            return _UNSTABLE[(self.symbol, A)]
         raise KeyError(f"{self.symbol}-{A} is not a stable isotope in the table")
+
+
+# isotopes worth having although they are not stable: tritium (AME2020 mass)
+_UNSTABLE = {("H", 3): 3.01604928}
+# names for hydrogen isotopes: D = 2H, T = 3H
+HYDROGEN_ALIASES = {"D": 2, "T": 3}
 
 
 @lru_cache(maxsize=1)
@@ -102,6 +110,9 @@ def parse_species(text: str) -> tuple:
     t = str(text).strip()
     import re
 
+    if t in HYDROGEN_ALIASES:  # D and T: deuterium and tritium
+        el = get("H")
+        return el, el.isotope_mass(HYDROGEN_ALIASES[t])
     m = re.fullmatch(r"(\d+)\s*-?\s*([A-Za-z]{1,2})", t) or re.fullmatch(r"([A-Za-z]{1,2})\s*-?\s*(\d+)", t)
     if m:
         a, b = m.groups()

@@ -168,8 +168,8 @@ def test_batch_from_the_window(app, tmp_path, quiet_dialogs):
     assert (w.batch.outdir / "batch_report.html").exists()
     assert (w.batch.outdir / "batch.toml").exists() and (w.batch.outdir / "strata_run.json").exists()
     assert any(e.kind == "batch" for e in w.library.lib.entries())
-    for i in range(w.batch.metric.count()):
-        w.batch.metric.setCurrentIndex(i)
+    for i in range(w.batch.metric_box.count()):
+        w.batch.metric_box.setCurrentIndex(i)
         app.processEvents()
     assert not quiet_dialogs
     w.close()
@@ -309,3 +309,198 @@ def test_update_deferred_until_close(app, monkeypatch, quiet_dialogs):
     assert len(handed) == 1 and handed[0][0].version == "0.4.0" and handed[0][1][-2:] == ["-m", "strata.gui"]
     assert not spawned  # the helper starts STRATA again once the update is in
     assert not quiet_dialogs
+
+
+def test_periodic_table_and_texts(app):
+    from strata.gui.periodic import POS, PeriodicTable, pretty_formula, species_ok
+    from strata.gui.setup_card import ion_texts
+
+    assert sorted(POS) == list(range(1, 93)) and len(set(POS.values())) == 92
+    t = PeriodicTable(cell=30)
+    for z in (1, 2, 5, 14, 26, 57, 71, 72, 89, 92):
+        assert t.z_at(t.rect_of(z).center()) == z
+    assert pretty_formula("SiO2") == "SiO₂" and pretty_formula("28Si") == "²⁸Si" and pretty_formula("Si-28") == "²⁸Si"
+    assert pretty_formula("13CO2") == "¹³CO₂" and pretty_formula("C22H10N2O5") == "C₂₂H₁₀N₂O₅"
+    assert all(species_ok(x) for x in ("B", "boron", "10B", "Si-28", "N2", "13CO2", "D", "BF2"))
+    assert not any(species_ok(x) for x in ("", "Xx", "Qq2", "B-99"))
+    assert ion_texts("B", 50, 0)[:2] == ("B", "Boron · 11.01 u")
+    assert ion_texts("10B", 50, 0)[0] == "¹⁰B" and ion_texts("D", 10, 0)[1].startswith("Deuterium")
+    big, small, err = ion_texts("N2", 10, 0)
+    assert big == "N₂" and small == "2 N at 5 keV" and not err
+    assert ion_texts("Xx", 10, 0)[2]
+
+
+def test_ion_picker(app):
+    from strata.gui.periodic import IonPicker
+
+    p = IonPicker()
+    got = []
+    p.chosen.connect(got.append)
+    p.open(None or _anchor(), "B", ["13CO2", "P"])
+    p.search.setText("13CO2")
+    p._filter("13CO2")
+    assert "molecule" in p.info.text()
+    p._accept_text()
+    p.open(_anchor(), "B", [])
+    p.search.setText("si")  # an element by its symbol, case and all
+    p._filter("si")
+    p._accept_text()
+    p.open(_anchor(), "B", [], typed="g")  # typing on the ion box carries on here
+    assert p.search.text() == "g"
+    p.table.clicked.emit(33)  # a click on arsenic
+    assert got == ["13CO2", "Si", "As"]
+
+
+def _anchor():
+    from PySide6.QtWidgets import QPushButton
+
+    b = QPushButton("anchor")
+    b.resize(100, 30)
+    return b
+
+
+def test_target_picker(app):
+    from strata.gui.editor import LayerEditor
+    from strata.gui.periodic import TargetPicker
+
+    L = LayerEditor()
+    L.set_layers([{"name": "Si", "thickness": "auto", "elements": [{"element": "Si"}]}])
+    p = TargetPicker(L)
+    p.open(_anchor())
+    # a material from the list brings its density
+    item = next(p.mat_list.item(i) for i in range(p.mat_list.count())
+                if (p.mat_list.item(i).data(256) or ("",))[0] == "Gallium nitride")
+    p._material_clicked(item)
+    assert L.to_list()[0]["elements"] == [{"element": "Ga", "fraction": 1.0}, {"element": "N", "fraction": 1.0}]
+    assert L.layers[0]["density"] == 6.15
+    # the table as a keypad: Si, O, O gives SiO2, which is a known material
+    p.formula.setText("")
+    for z in (14, 8, 8):
+        p.table.clicked.emit(z)
+    assert p.formula.text() == "SiO2" and L.layers[0]["density"] == 2.2
+    # a cap layer on top, then another compound in it: its density no longer applies
+    p._add_layer()
+    assert len(L.layers) == 2 and L.current() == 0 and L.layers[0]["thickness"] == "10 nm"
+    p.formula.setText("Al2O3")
+    p._formula_edited("Al2O3")
+    assert L.layers[0]["density"] == 3.98
+    p.formula.setText("TiN")
+    p._formula_edited("TiN")
+    assert L.layers[0]["density"] is None and "density" in p.msg.text()
+    p.thickness.setText("abc")
+    p._thickness_edited("abc")
+    assert p.thickness.property("bad") and L.layers[0]["thickness"] == "10 nm"
+    p.thickness.setText("auto")  # only the substrate can be 'auto'
+    p._thickness_edited("auto")
+    assert L.layers[0]["thickness"] == "10 nm"
+    assert L.summary() == ("TiN / SiO2", "10 nm on SiO2")
+    p._remove_layer()
+    assert len(L.layers) == 1
+
+
+def test_estimate_and_changed_setup(app, quiet_dialogs):
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    assert w._batch is None and w._library is None and w._stopping is None  # built when first opened
+    w.new_job()
+    _wait(app, lambda: w._last_preview is not None and not w.preview.busy())
+    assert "Rp" in w.card.answer.big.text() and w.results.heading.text().startswith("Estimate")
+    first = w._last_preview
+    w.editor.energy.setValue(20)
+    _wait(app, lambda: w._last_preview is not first and not w.preview.busy() and w.preview._pending is None)
+    assert w._last_preview[0].job.ion.energy_keV == 20
+    w.editor.ions.setValue(300)
+    w.run()
+    _wait(app, lambda: not w.worker.busy())
+    app.processEvents()
+    assert w._shown == "run" and w.results.stale.isHidden()
+    w.editor.energy.setValue(25)
+    app.processEvents()
+    assert not w.results.stale.isHidden()
+    w.editor.energy.setValue(20)  # back to what was run
+    assert w.results.stale.isHidden()
+    w.editor.energy.setValue(30)
+    w._show_estimate()
+    assert w._shown == "preview" and w.results.stale.isHidden()
+    w.page_bar.setCurrentIndex(3)
+    assert w._library is not None and w.card.isHidden()
+    w.page_bar.setCurrentIndex(1)
+    assert w._batch is not None and not w.card.isHidden()
+    assert not quiet_dialogs
+    w.close()
+
+
+def test_normal_species():
+    from strata.gui.periodic import normal_species
+
+    assert [normal_species(x) for x in ("si", "boron", "10b", "Si-28", "N2", "D", "13CO2")] == \
+        ["Si", "B", "10B", "28Si", "N2", "D", "13CO2"]
+
+
+def test_new_tiles_keep_pop_ups_open(app):
+    """A stat tile made visible before it had a parent was a window for a moment, which closed an open pop-up:
+    the periodic table vanished when the first estimate came in."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
+
+    from strata.gui.widgets import TileGrid
+
+    host = QWidget()
+    grid = TileGrid(6)
+    QVBoxLayout(host).addWidget(grid)
+    host.show()
+    pop = QFrame(host, Qt.WindowType.Popup)
+    pop.resize(100, 100)
+    pop.show()
+    app.processEvents()
+    assert pop.isVisible()
+    grid.set_tiles([{"label": f"t{i}", "value": str(i)} for i in range(7)])
+    app.processEvents()
+    assert pop.isVisible() and not any(t.isWindow() for t in grid._tiles)
+    assert grid._grid.getItemPosition(grid._grid.indexOf(grid._tiles[6]))[:2] == (1, 2)  # 4 + 3, not 6 + 1
+    pop.close()
+    host.close()
+
+
+def test_loaded_job_updates_the_setup_bar(app, tmp_path, quiet_dialogs):
+    """Opening a job sets the ion before the target: the target box must still show the new target."""
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    w.new_job()
+    job = tmp_path / "cap.toml"
+    job.write_text('[ion]\nspecies = "P"\nenergy_keV = 30\n\n[[target]]\nname = "SiO2"\nthickness = "20 nm"\n'
+                   'density = 2.2\nelements = [{element = "Si", fraction = 1}, {element = "O", fraction = 2}]\n\n'
+                   '[[target]]\nname = "Si"\nthickness = "auto"\nelements = [{element = "Si"}]\n', encoding="utf-8")
+    w.open_path(job)
+    assert w.card.target.big.text().replace("₂", "2") == "SiO2 / Si"
+    assert w.card.ion.big.text() == "P"
+    w.show_page("Stopping powers")
+    w.new_job()  # back to B into Si, with the stopping page on show
+    assert w.stopping.layer.count() == 1 and "Si" in w.stopping.layer.itemText(0)
+    assert not quiet_dialogs
+    w.close()
+
+
+def test_click_that_closes_a_picker_does_not_reopen_it(app):
+    """On Windows the click that closes a pop-up also reaches the box under the mouse: clicking the ion box with
+    its periodic table open must close the table, not close and reopen it."""
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    w.show()
+    w.card.ion.click()
+    p = w.card._ion_picker
+    assert p is not None and p.isVisible()
+    p.hide()  # as Qt does when you click outside it...
+    w.card.ion.click()  # ...and then the click arrives at the ion box
+    assert not p.isVisible()
+    p.hidden_at -= 1.0  # a second later, a click opens it again
+    w.card.ion.click()
+    assert p.isVisible()
+    p.hide()
+    w.card.target.click()
+    assert w.card._target_picker.isVisible()  # another box opens at once
+    w.card._target_picker.hide()
+    w.close()

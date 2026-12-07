@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pyqtgraph as pg
-from PySide6.QtCore import QRectF, Qt
+import math
+
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSplitter, QStyledItemDelegate, QTabWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QScrollArea, QSplitter,
+    QStyledItemDelegate, QTabWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from ..core import kernel as K
-from .plots import Chart, SciAxis, sci
 from .theme import LIGHT, Theme
 from .widgets import CopyTable, TileGrid
+
+# pyqtgraph and the simulation kernel are imported when the first chart is needed, so the
+# window can appear before they have loaded.
+
+
+def sci(v, digits=3):
+    from .plots import sci as _sci
+
+    return _sci(v, digits)
 
 UNITS = {"Å": 1.0, "nm": 10.0, "µm": 1.0e4}
 
@@ -27,8 +34,15 @@ def atom_name(res, k) -> str:
     return a["symbol"]
 
 
+def _finite(v) -> bool:
+    try:
+        return math.isfinite(float(v))
+    except (TypeError, ValueError):
+        return False
+
+
 def _len(a_A, unit=None):
-    if a_A is None or not np.isfinite(a_A):
+    if a_A is None or not _finite(a_A):
         return "–"
     nm = a_A / 10.0
     if unit == "Å":
@@ -63,7 +77,10 @@ class BarDelegate(QStyledItemDelegate):
 
 
 class ResultsView(QWidget):
-    """Shows a finished run (or a live preview of a running one)."""
+    """Shows a finished run, a run in progress, or the estimate of the current setup."""
+
+    run_again = Signal()
+    show_estimate = Signal()
 
     def __init__(self, theme: Theme = LIGHT, parent=None):
         super().__init__(parent)
@@ -71,23 +88,40 @@ class ResultsView(QWidget):
         self.res = None
         self.fluence = None
         self._live = False
+        self._preview = False
         self._unit = "nm"
+        self.mini = self.chart = self.pos_plot = None  # made by _ensure_charts()
 
-        self.tabs = QTabWidget()
+        self.tabs = QTabWidget(objectName="ResultTabs")
         self.tabs.setDocumentMode(True)
 
         # ---- summary
-        self.heading = QLabel("No results yet", objectName="Heading")
+        self.heading = QLabel("Starting…", objectName="Heading")
         self.heading.setWordWrap(True)
-        self.subheading = QLabel("Set up a run on the left and press Run (F5).", objectName="Muted")
+        self.subheading = QLabel("The estimate for the setup above appears here in a moment.", objectName="Muted")
         self.subheading.setWordWrap(True)
-        self.tiles = TileGrid(4)
+        self.stale = QFrame(objectName="Stale")
+        self.stale_text = QLabel("", objectName="StaleText")
+        self.stale_text.setWordWrap(True)
+        b_again = QPushButton("Run again", objectName="Primary")
+        b_again.clicked.connect(self.run_again)
+        b_est = QPushButton("Show the estimate")
+        b_est.clicked.connect(self.show_estimate)
+        sh = QHBoxLayout(self.stale)
+        sh.setContentsMargins(10, 6, 8, 6)
+        sh.addWidget(self.stale_text, 1)
+        sh.addWidget(b_est)
+        sh.addWidget(b_again)
+        self.stale.hide()
+        self.tiles = TileGrid(6)
         self.warnings = QLabel("", objectName="Warn")
         self.warnings.setWordWrap(True)
         self.warnings.hide()
-        self.mini = Chart(theme, height=230)
-        self.mini.setSizePolicy(self.mini.sizePolicy().horizontalPolicy(), self.mini.sizePolicy().Policy.Fixed)
-        self.mini.setFixedHeight(290)
+        self.mini_box = QVBoxLayout()
+        self.mini_box.setContentsMargins(0, 0, 0, 0)
+        self.mini_holder = QWidget()
+        self.mini_holder.setLayout(self.mini_box)
+        self.mini_holder.setFixedHeight(290)
         self.stats = CopyTable(0, 2)
         self.stats.setHorizontalHeaderLabels(["Quantity", "Value"])
         self.stats.verticalHeader().setVisible(False)
@@ -113,9 +147,10 @@ class ResultsView(QWidget):
         sl.setSpacing(8)
         sl.addWidget(self.heading)
         sl.addWidget(self.subheading)
+        sl.addWidget(self.stale)
         sl.addWidget(self.tiles)
         sl.addWidget(self.warnings)
-        sl.addWidget(self.mini)
+        sl.addWidget(self.mini_holder)
         self.tables = QSplitter(Qt.Orientation.Horizontal)
         self.tables.addWidget(self.stats)
         self.tables.addWidget(self.energy)
@@ -124,14 +159,15 @@ class ResultsView(QWidget):
         sl.addWidget(self.tables, 1)
         self.empty_tips = QLabel(
             "<p><b>Getting started</b></p><ul>"
-            "<li>Choose the ion and its energy, then the target layers (the Material button has common "
-            "materials and densities).</li>"
-            "<li><i>Quick</i> mode gives the ion distribution and a Kinchin-Pease damage estimate in seconds; "
-            "<i>Full damage cascades</i> follows every recoil, as SRIM's detailed calculation does.</li>"
-            "<li>Press <b>Run</b> (F5). Results appear here as the ions finish, and are saved with an HTML report.</li>"
-            "<li>The <b>Batch</b> tab runs a series, for example several energies or ions; "
-            "<b>Stopping powers</b> plots dE/dx like SRIM's SR Module.</li>"
-            "<li>File › Open reads STRATA job files and SRIM TRIM.IN files.</li></ul>")
+            "<li>Click the <b>ion</b> or the <b>target</b> box above to pick from the periodic table (or type: "
+            "<i>B</i>, <i>10B</i>, <i>N2</i>, <i>13CO2</i>); the target box also has common materials and layers.</li>"
+            "<li>The <b>estimate</b> next to them updates as you type, from a quick run of a couple of thousand ions."
+            "</li>"
+            "<li><b>Run</b> (F5) does the full calculation and saves it in the library with a report. <i>Quick</i> "
+            "gives the ion distribution and a Kinchin-Pease damage estimate; <i>Full cascades</i> follows every "
+            "recoil, as SRIM's detailed calculation does.</li>"
+            "<li><b>Batch</b> runs a series (several energies or ions); <b>Stopping powers</b> plots dE/dx like "
+            "SRIM's SR Module; File › Open reads STRATA job files and SRIM TRIM.IN files.</li></ul>")
         self.empty_tips.setWordWrap(True)
         self.empty_tips.setObjectName("Muted")
         sl.addWidget(self.empty_tips)
@@ -153,7 +189,8 @@ class ResultsView(QWidget):
         self.unit.addItems(list(UNITS))
         self.unit.setCurrentText("nm")
         self.unit.currentTextChanged.connect(self._unit_changed)
-        self.chart = Chart(theme, height=320)
+        self.chart_box = QVBoxLayout()
+        self.chart_box.setContentsMargins(0, 0, 0, 0)
         pw = QWidget()
         pl = QVBoxLayout(pw)
         pl.setContentsMargins(12, 10, 12, 12)
@@ -167,7 +204,7 @@ class ResultsView(QWidget):
         row.addWidget(QLabel("Depth in"))
         row.addWidget(self.unit)
         pl.addLayout(row)
-        pl.addWidget(self.chart, 1)
+        pl.addLayout(self.chart_box, 1)
         hint = QLabel("Drag to pan, scroll to zoom, right-click for more; the ⋯ menu copies or saves the data.",
                       objectName="Muted")
         pl.addWidget(hint)
@@ -179,12 +216,9 @@ class ResultsView(QWidget):
         self.pos_view.currentIndexChanged.connect(self.refresh_positions)
         self.pos_note = QLabel("", objectName="Muted")
         self.pos_note.setTextFormat(Qt.TextFormat.RichText)
-        self.pos_plot = pg.PlotWidget(axisItems={"left": SciAxis("left"), "bottom": SciAxis("bottom")})
-        self.pos_plot.getPlotItem().hideButtons()
-        self.pos_scatter = pg.ScatterPlotItem(size=3, pen=None)
-        self.pos_plot.addItem(self.pos_scatter)
+        self.pos_box = QVBoxLayout()
+        self.pos_box.setContentsMargins(0, 0, 0, 0)
         self.pos_readout = QLabel("", objectName="Muted")
-        self.pos_plot.scene().sigMouseMoved.connect(self._pos_moved)
         qw = QWidget()
         ql = QVBoxLayout(qw)
         ql.setContentsMargins(12, 10, 12, 12)
@@ -192,20 +226,44 @@ class ResultsView(QWidget):
         r2.addWidget(self.pos_view, 1)
         r2.addWidget(self.pos_note)
         ql.addLayout(r2)
-        ql.addWidget(self.pos_plot, 1)
+        ql.addLayout(self.pos_box, 1)
         ql.addWidget(self.pos_readout)
         self.tabs.addTab(qw, "Ion positions")
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.tabs)
-        self.set_theme(theme)
         self._set_views(None)
         self._show_empty(True)
+
+    def _ensure_charts(self):
+        """Create the charts (and import pyqtgraph) the first time they are needed."""
+        if self.chart is not None:
+            return
+        import pyqtgraph as pg
+
+        from .plots import Chart, SciAxis
+
+        self.mini = Chart(self.theme, height=230)
+        self.mini_box.addWidget(self.mini)
+        self.chart = Chart(self.theme, height=320)
+        self.chart_box.addWidget(self.chart, 1)
+        self.pos_plot = pg.PlotWidget(axisItems={"left": SciAxis("left"), "bottom": SciAxis("bottom")})
+        self.pos_plot.getPlotItem().hideButtons()
+        self.pos_scatter = pg.ScatterPlotItem(size=3, pen=None)
+        self.pos_plot.addItem(self.pos_scatter)
+        self.pos_plot.scene().sigMouseMoved.connect(self._pos_moved)
+        self.pos_box.addWidget(self.pos_plot, 1)
+        self.set_theme(self.theme)
 
     # ------------------------------------------------------------------ theme
     def set_theme(self, theme: Theme):
         self.theme = theme
+        self.energy.viewport().update()
+        if self.chart is None:
+            return
+        import pyqtgraph as pg
+
         self.chart.set_theme(theme)
         self.mini.set_theme(theme)
         self.pos_plot.setBackground(theme.surface)
@@ -219,32 +277,97 @@ class ResultsView(QWidget):
             ax.setStyle(tickFont=font, tickLength=-4)
             ax.enableAutoSIPrefix(False)
         pi.showGrid(x=True, y=True, alpha=0.4)
-        self.energy.viewport().update()
         if self.res is not None:
             self.refresh_positions()
 
     # ------------------------------------------------------------------ public
     def _show_empty(self, empty: bool):
-        for w in (self.mini, self.tables):
+        for w in (self.mini_holder, self.tables):
             w.setVisible(not empty)
         self.empty_tips.setVisible(empty)
 
     def clear(self):
         self.res = None
+        self._preview = False
         self._show_empty(True)
+        self.stale.hide()
         self.heading.setText("No results yet")
-        self.subheading.setText("Set up a run on the left and press Run (F5).")
+        self.subheading.setText("Set up the ion and target above; the estimate appears as you type.")
         self.tiles.set_tiles([])
-        self.chart.clear()
-        self.mini.clear()
+        if self.chart is not None:
+            self.chart.clear()
+            self.mini.clear()
+            self.pos_scatter.clear()
         self.stats.setRowCount(0)
         self.energy.setRowCount(0)
-        self.pos_scatter.clear()
+
+    def mark_stale(self, text: str = None):
+        """A finished run whose setup has since changed (None: it matches again)."""
+        self.stale_text.setText(text or "")
+        self.stale.setVisible(bool(text))
+
+    def show_preview(self, res, seconds: float, full_ions: int = 0, full_mode: str = ""):
+        """The quick estimate of the current setup (shown until a full run is made)."""
+        self._ensure_charts()
+        self._live = False
+        self._preview = True
+        self.res = res
+        self.stale.hide()
+        self._show_empty(False)
+        self.tables.setVisible(False)
+        self.empty_tips.setVisible(True)
+        self._set_views(res, keep=True)
+        n = f"{res.n_molecules:,} molecules" if getattr(res, "is_molecular", False) else f"{res.n_ions:,} ions"
+        self.heading.setText(f"Estimate: {_arrow(res.job.title)}")
+        more = f" ({full_ions:,} ions, {full_mode})" if full_ions else ""
+        self.subheading.setText(f"From a quick run of {n} in {seconds:.2g} s, updated as you edit the setup. "
+                                f"Press Run for the full calculation{more}, saved in the library with a report.")
+        mol = getattr(res, "is_molecular", False)
+        if mol:
+            tiles = []
+            for f in res.fragment_stats()[:3]:
+                tiles.append({"label": f"{f['species']} projected range", "value": _len3(f["projected_range_A"]),
+                              "note": f"straggling {_len3(f['straggling_A'])}"})
+            for k, v in list(res.sibling_stats().items())[:2]:
+                tiles.append({"label": f"{k} apart (median)", "value": f"{v['median_nm']:.3g} nm",
+                              "note": f"{v['fraction_within_nm']['10']:.0%} within 10 nm"})
+        else:
+            rs = res.range_stats
+            rp = rs["projected"]
+            tiles = [
+                {"label": "Projected range", "value": _len3(rp["mean"]), "note": f"± {_len(rp['sem'])} (statistical)"},
+                {"label": "Range straggling", "value": _len3(rp["std"]), "note": ""},
+                {"label": "Lateral range", "value": _len3(rs["lateral_projected_range"]), "note": ""},
+            ]
+        tiles.append({"label": "Backscattered", "value": f"{res.fractions['backscattered']:.2%}",
+                      "note": "of the atoms" if mol else ""})
+        if res.fractions["transmitted"] > 0.0005:
+            tiles.append({"label": "Transmitted", "value": f"{res.fractions['transmitted']:.2%}", "note": ""})
+        if res.job.simulation.mode != "ions-only":
+            tiles.append({"label": "Vacancies per molecule" if mol else "Vacancies per ion",
+                          "value": f"{res.damage()['vacancies_per_ion']:,.3g}", "note": "Kinchin-Pease estimate"})
+        self.tiles.set_tiles(tiles)
+        self.warnings.hide()
+        self.refresh_profiles(keep_view=True)
+        self._refresh_mini()
+        self.refresh_positions()
+
+    def show_starting(self, job):
+        """A run has just started (before its first ions are in)."""
+        self._preview = False
+        self.stale.hide()
+        self.heading.setText(f"Running: {_arrow(job.title)}")
+        what = "molecules" if job.ion.is_molecule else "ions"
+        self.subheading.setText(f"Preparing {job.simulation.ions:,} {what} ({job.simulation.mode} mode); the results "
+                                "appear here as they come in.")
 
     def show_live(self, res, done, total, elapsed):
         """Update from a snapshot of a run in progress."""
+        self._ensure_charts()
         first = not self._live
         self._live = True
+        self._preview = False
+        self.stale.hide()
         self.res = res
         self._show_empty(False)
         self.tables.setVisible(False)
@@ -253,7 +376,7 @@ class ResultsView(QWidget):
         rp = rs["projected"]
         rate = done / elapsed if elapsed > 0 else 0
         eta = (total - done) / rate if rate > 0 else None
-        self.heading.setText(res.job.title)
+        self.heading.setText(_arrow(res.job.title))
         frag = getattr(self, "live_fragment", None)
         what = f"atom {frag[0] + 1} of {frag[1]} ({frag[2]}) of the molecule: " if frag else ""
         self.subheading.setText(f"Running {what}{done:,} of {total:,} ions ({100 * done / max(total, 1):.0f}%)"
@@ -274,20 +397,23 @@ class ResultsView(QWidget):
     def show_results(self, res, fluence=None, saved_to=None):
         from ..report import run_report_data, run_subtitle
 
+        self._ensure_charts()
         self._live = False
+        self._preview = False
+        self.stale.hide()
         self.res = res
         self.fluence = fluence
         self._show_empty(False)
         self._set_views(res, keep=True)
         data = run_report_data(res, fluence)
-        self.heading.setText(res.job.title)
+        self.heading.setText(_arrow(res.job.title))
         sub = run_subtitle(res)
         if res.n_ions < res.job.simulation.ions:
             sub += f" · stopped early: {res.n_ions:,} of {res.job.simulation.ions:,} ions"
         if saved_to:
             sub += "\n" + (saved_to if str(saved_to).startswith("Saved") else f"Saved in {saved_to}")
         self.subheading.setText(sub)
-        self.tiles.set_tiles(data["tiles"])
+        self.tiles.set_tiles([t for t in data["tiles"] if t.get("label") != "Run time"])  # it is in the status bar
         if data["warnings"]:
             self.warnings.setText("\n".join(f"⚠  {w}" for w in data["warnings"]))
             self.warnings.show()
@@ -304,7 +430,7 @@ class ResultsView(QWidget):
 
     def set_fluence(self, fluence):
         self.fluence = fluence
-        if self.res is not None and not self._live:
+        if self.res is not None and not self._live and self.chart is not None:
             self._set_views(self.res, keep=True)
             self.refresh_profiles(keep_view=True)
 
@@ -353,6 +479,10 @@ class ResultsView(QWidget):
         """Depth range worth showing: where the ions and damage are (the target may be much thicker)."""
         if getattr(res, "is_molecular", False):
             return max(self._x_extent(p) for p in res.parts)
+        import numpy as np
+
+        from ..core import kernel as K
+
         t = res.data.tally
         rows = [K.T_ION_STOP, K.T_VAC_ION, K.T_VAC_REC, K.T_IONIZ_ION]
         nz = np.zeros(t.shape[1], bool)
@@ -365,6 +495,8 @@ class ResultsView(QWidget):
         return min(total, max(last * 1.08, 0.05 * total))
 
     def series_for(self, res, view):
+        import numpy as np
+
         f = UNITS[self._unit]
         u = self._unit
         depth = res.depth_A / f
@@ -446,7 +578,7 @@ class ResultsView(QWidget):
 
     def refresh_profiles(self, *_, keep_view=False):
         res = self.res
-        if res is None:
+        if res is None or self.chart is None:
             return
         view = self.view.currentData() or "ions"
         series, ylab, title, sub = self.series_for(res, view)
@@ -461,7 +593,7 @@ class ResultsView(QWidget):
 
     def _refresh_mini(self, keep_view=False):
         res = self.res
-        if res is None:
+        if res is None or self.mini is None:
             return
         series, ylab, title, sub = self.series_for(res, "ions")
         f = UNITS[self._unit]
@@ -473,6 +605,11 @@ class ResultsView(QWidget):
     # ------------------------------------------------------------------ positions
     def refresh_positions(self, *_):
         res = self.res
+        if self.pos_plot is None:
+            return
+        import numpy as np
+        import pyqtgraph as pg
+
         pi = self.pos_plot.getPlotItem()
         for it in list(pi.items):
             if isinstance(it, pg.InfiniteLine):
@@ -527,6 +664,8 @@ class ResultsView(QWidget):
         pi.enableAutoRange()
 
     def _pos_moved(self, pos):
+        if self.pos_plot is None:
+            return
         pi = self.pos_plot.getPlotItem()
         if not pi.sceneBoundingRect().contains(pos) or self.res is None:
             self.pos_readout.setText("")
@@ -630,6 +769,18 @@ class ResultsView(QWidget):
             bar = QTableWidgetItem("")
             bar.setData(Qt.ItemDataRole.UserRole, float(p["value"]))
             self.energy.setItem(i, 2, bar)
+
+
+def _len3(a_A):
+    """A length to 3 significant figures (enough for an estimate)."""
+    if a_A is None or not _finite(a_A):
+        return "–"
+    nm = a_A / 10.0
+    return f"{nm / 1000:.3g} µm" if abs(nm) >= 1000 else f"{nm:.3g} nm"
+
+
+def _arrow(title: str) -> str:
+    return str(title).replace(" -> ", " → ")
 
 
 def _dur(s):

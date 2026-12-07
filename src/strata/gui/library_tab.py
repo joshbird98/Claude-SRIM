@@ -19,6 +19,12 @@ from .plots import Chart, sci
 from .theme import LIGHT, Theme
 from .widgets import CopyTable
 
+
+def _arrow(title: str) -> str:
+    """'B 50 keV -> Si' as 'B 50 keV → Si' (titles are stored with '->' for plain-text consoles)."""
+    return str(title).replace(" -> ", " → ")
+
+
 PATH_ROLE = Qt.ItemDataRole.UserRole
 KIND_ROLE = Qt.ItemDataRole.UserRole + 1
 MIME = "application/x-strata-runs"
@@ -63,7 +69,7 @@ class RunsTable(CopyTable):
         self.setWordWrap(False)
         h = self.horizontalHeader()
         h.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        h.setStretchLastSection(True)
+        h.setSectionResizeMode(COLS.index("Notes"), QHeaderView.ResizeMode.Stretch)  # notes take the spare width
         h.setSectionsMovable(True)
         h.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         h.customContextMenuRequested.connect(self._header_menu)
@@ -217,10 +223,10 @@ class LibraryTab(QWidget):
     load_batch = Signal(object)  # Path of a batch folder
     changed = Signal()
 
-    def __init__(self, theme: Theme = LIGHT, parent=None):
+    def __init__(self, theme: Theme = LIGHT, parent=None, lib=None):
         super().__init__(parent)
         self.theme = theme
-        self.lib = L.Library()
+        self.lib = lib if lib is not None else L.Library()  # the window shares its own
         self._scope = ("all", "", "")
         self._shown = []
         self._profiles = {}
@@ -283,7 +289,7 @@ class LibraryTab(QWidget):
         self.b_open = QPushButton("Open results")
         self.b_open.clicked.connect(self.open_selected)
         self.b_setup = QPushButton("Use this setup")
-        self.b_setup.setToolTip("Load this run's ion, target and settings into the editor on the left")
+        self.b_setup.setToolTip("Load this run's ion, target and settings into the setup bar")
         self.b_setup.clicked.connect(self._use_setup)
         self.b_report = QPushButton("Report")
         self.b_report.clicked.connect(self._open_report)
@@ -528,12 +534,12 @@ class LibraryTab(QWidget):
             if e.kind == "batch":
                 en = m.get("energies_keV") or []
                 energy = (f"{en[0]:g}–{en[-1]:g} keV" if len(en) > 1 else (f"{en[0]:g} keV" if en else ""))
-                vals = [("Batch: " + e.title, None), (m.get("created", "")[:16].replace("T", " "), m.get("created", "")),
+                vals = [("Batch: " + _arrow(e.title), None), (m.get("created", "")[:16].replace("T", " "), m.get("created", "")),
                         (m.get("ion", ""), None), (energy, _num(en[0] if en else None)), (m.get("target", ""), None),
                         (m.get("mode", ""), None), (f"{m.get('n_runs', 0)} runs", _num(m.get("ions"))),
                         ("", float("-inf")), ("", float("-inf")), ("", float("-inf"))]
             else:
-                vals = [(e.title + ("  (stopped)" if m.get("status") == "stopped" else ""), None),
+                vals = [(_arrow(e.title) + ("  (stopped)" if m.get("status") == "stopped" else ""), None),
                         (m.get("created", "")[:16].replace("T", " "), m.get("created", "")),
                         (m.get("ion", ""), None),
                         (f"{m.get('energy_keV', 0):g} keV" if m.get("energy_keV") is not None else "",
@@ -565,7 +571,7 @@ class LibraryTab(QWidget):
             self.count.setText("no runs" if not q else "nothing matches")
         else:
             self.count.setText(f"{len(es)} run{'s' if len(es) != 1 else ''}")
-        widths = [210, 108, 46, 70, 130, 52, 64, 66, 66, 84, 90, 220]
+        widths = [240, 108, 46, 70, 150, 52, 64, 66, 66, 80, 90, 120, 180]
         for c, w in enumerate(widths):
             if self.table.columnWidth(c) < 40 or not getattr(self, "_sized", False):
                 self.table.setColumnWidth(c, w)
@@ -647,7 +653,7 @@ class LibraryTab(QWidget):
         self.b_open.setEnabled(e.has_raw)
         self.b_open.setToolTip("" if e.has_raw else "Saved without its raw data: use Report, or run the setup again")
         self.b_setup.setVisible(not deleted)
-        self.b_setup.setText("Load into Batch tab" if e.kind == "batch" else "Use this setup")
+        self.b_setup.setText("Load into Batch" if e.kind == "batch" else "Use this setup")
         self.b_report.setEnabled((e.path / ("batch_report.html" if e.kind == "batch" else "report.html")).exists())
         self.b_move.setVisible(not deleted)
         self.b_delete.setVisible(not deleted)
@@ -714,7 +720,7 @@ class LibraryTab(QWidget):
         names, used = L.distinguishing_labels(diffs, len(sel))
         for i, e in enumerate(sel):
             if not names[i]:
-                names[i] = e.title
+                names[i] = _arrow(e.title)
             if names[i] in names[:i]:
                 names[i] += f" ({e.created[11:16]})"
         series = []
@@ -824,7 +830,7 @@ class LibraryTab(QWidget):
             if it is not None and it.data(PATH_ROLE) == str(e.path):
                 m = e.meta
                 prefix = "Batch: " if e.kind == "batch" else ""
-                it.setText(prefix + e.title + ("  (stopped)" if m.get("status") == "stopped" else ""))
+                it.setText(prefix + _arrow(e.title) + ("  (stopped)" if m.get("status") == "stopped" else ""))
                 it.setToolTip(m.get("notes") or str(e.path))
                 self.table.item(r, 10).setText(", ".join(m.get("tags", [])))
                 notes = (m.get("notes") or "").strip().splitlines()
@@ -1011,7 +1017,7 @@ class LibraryTab(QWidget):
         else:
             if len(sel) == 1:
                 m.addAction("Open", self.open_selected)
-                m.addAction("Load into Batch tab" if sel[0].kind == "batch" else "Use this setup", self._use_setup)
+                m.addAction("Load into Batch" if sel[0].kind == "batch" else "Use this setup", self._use_setup)
                 m.addAction("Open folder", lambda: _open(sel[0].path))
             m.addAction("Move to…", self.move_selected)
             m.addSeparator()

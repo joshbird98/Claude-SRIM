@@ -155,4 +155,57 @@ QPushButton#Primary {{ background: {t.accent}; color: {t.accent_text}; font-weig
 QPushButton#Primary:hover {{ background: {QColor(t.accent).darker(110).name()}; }}
 QPushButton#Primary:disabled {{ background: {t.grid}; color: {t.text2}; }}
 QToolButton::menu-indicator {{ image: none; width: 0px; }}
+QFrame#Card {{ background: {t.surface}; border: 1px solid {t.border}; border-radius: 12px; }}
+QFrame#Card QLabel {{ background: transparent; }}
+QLabel#Caption {{ color: {t.text2}; font-size: 7pt; font-weight: 700; }}
+QLabel#Joiner {{ color: {t.text2}; font-size: 10pt; padding-top: 14px; }}
+QToolButton#PickTile {{ background: {t.surface_alt}; border: 1px solid {t.border}; border-radius: 10px; }}
+QToolButton#PickTile:hover {{ border-color: {t.accent}; background: {t.wash}; }}
+QToolButton#PickTile:pressed {{ background: {t.selection}; }}
+QLabel#TileBig {{ font-size: 15pt; font-weight: 700; }}
+QLabel#TileSmall {{ color: {t.text2}; font-size: 8pt; }}
+QLabel#TileError {{ color: {t.critical}; font-size: 8pt; }}
+QLabel#TileArrow {{ color: {t.text2}; font-size: 10pt; }}
+QDoubleSpinBox#BigSpin {{ font-size: 15pt; font-weight: 700; padding: 1px 6px; border: 1px solid {t.border};
+  border-radius: 8px; background: {t.surface_alt}; }}
+QDoubleSpinBox#BigSpin:focus, QDoubleSpinBox#BigSpin:hover {{ border-color: {t.accent}; }}
+QFrame#Answer {{ background: {t.wash}; border: 1px solid {t.selection}; border-radius: 10px; }}
+QFrame#Answer QLabel {{ background: transparent; }}
+QLabel#AnswerBig {{ font-size: 13pt; font-weight: 700; }}
+QPushButton#RunBig, QPushButton#StopBig {{ color: #ffffff; font-size: 12pt; font-weight: 700; border: none;
+  border-radius: 10px; padding: 6px 18px; }}
+QPushButton#RunBig {{ background: {t.accent}; }}
+QPushButton#RunBig:hover {{ background: {QColor(t.accent).darker(110).name()}; }}
+QPushButton#RunBig:disabled {{ background: {t.grid}; color: {t.text2}; }}
+QPushButton#StopBig {{ background: {t.critical}; }}
+QPushButton#StopBig:hover {{ background: {QColor(t.critical).darker(110).name()}; }}
+QToolButton#Place {{ border: none; color: {t.text2}; padding: 3px 8px; border-radius: 6px; }}
+QToolButton#Place:hover {{ background: {t.surface_alt}; color: {t.text}; }}
+QToolButton#Place:checked {{ background: {t.wash}; color: {t.accent}; }}
+QToolButton#Flat {{ border: none; padding: 3px 8px; border-radius: 6px; color: {t.text2}; }}
+QToolButton#Flat:hover {{ background: {t.surface}; color: {t.text}; }}
+QTabBar#Pages::tab {{ background: transparent; border: none; padding: 5px 14px; margin: 3px 1px; border-radius: 13px;
+  color: {t.text2}; font-weight: 600; }}
+QTabBar#Pages::tab:selected {{ background: {t.wash}; color: {t.accent}; }}
+QTabBar#Pages::tab:hover:!selected {{ color: {t.text}; background: {t.surface_alt}; }}
+QFrame#Picker {{ background: {t.surface}; border: 1px solid {t.axis}; border-radius: 10px; }}
+QFrame#Picker QLabel {{ background: transparent; }}
+QLineEdit#PickerSearch {{ font-size: 11pt; padding: 4px 8px; border: 1px solid {t.border}; border-radius: 8px; }}
+QLineEdit#PickerSearch:focus {{ border-color: {t.accent}; }}
+QToolButton#Chip {{ border: 1px solid {t.border}; border-radius: 11px; padding: 2px 9px; background: {t.surface_alt}; }}
+QToolButton#Chip:hover {{ border-color: {t.accent}; }}
+QToolButton#Chip:checked {{ background: {t.accent}; color: {t.accent_text}; border-color: {t.accent}; }}
+QPushButton#Link {{ border: none; color: {t.accent}; padding: 2px 0; text-align: left; background: transparent; }}
+QPushButton#Link:hover {{ text-decoration: underline; }}
+QListWidget#MaterialList {{ border: 1px solid {t.border}; border-radius: 6px; }}
+QLineEdit[bad="true"] {{ color: {t.critical}; border-color: {t.critical}; }}
+QScrollArea#Drawer, QScrollArea#Drawer > QWidget > QWidget {{ background: {t.window}; }}
+QFrame#Stale {{ background: {t.wash}; border: 1px solid {t.selection}; border-left: 3px solid {t.warning};
+  border-radius: 6px; }}
+QFrame#Stale QLabel {{ background: transparent; }}
+QTabWidget#ResultTabs QTabBar::tab {{ background: transparent; border: none; padding: 4px 12px; margin: 5px 2px 3px 0;
+  border-radius: 11px; color: {t.text2}; }}
+QTabWidget#ResultTabs QTabBar::tab:selected {{ background: {t.surface}; color: {t.text}; border: 1px solid {t.border}; }}
+QTabWidget#ResultTabs QTabBar::tab:hover:!selected {{ color: {t.text}; }}
+QTabWidget#ResultTabs::pane {{ border: none; border-top: 1px solid {t.border}; background: {t.surface}; }}
 """

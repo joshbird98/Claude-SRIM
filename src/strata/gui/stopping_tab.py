@@ -1,4 +1,4 @@
-"""Stopping-power calculator (like SRIM's SR Module) for the ion and layers set up on the left."""
+"""Stopping-power calculator (like SRIM's SR Module) for the ion and layers in the setup bar."""
 
 from __future__ import annotations
 

@@ -134,12 +134,8 @@ def user_label(job) -> Optional[str]:
 
 
 def ion_label(job) -> str:
-    """'B', '28Si' when an isotope was asked for, or the molecule as typed ('13CO2')."""
-    if job.ion.is_molecule:
-        return job.ion.species.strip()
-    sym = job.ion.resolved()["symbol"]
-    m = re.search(r"\d+", job.ion.species)
-    return f"{m.group()}{sym}" if m else sym
+    """'B', '28Si' when an isotope was asked for, 'D', or the molecule as typed ('13CO2')."""
+    return job.ion.label
 
 
 def run_folder_name(job, when=None, label: Optional[str] = None, kind: str = "run", batch_title: str = "") -> str:
@@ -279,7 +275,8 @@ class Library:
         self.deleted: list = []
 
     # ------------------------------------------------------------------ reading
-    def scan(self) -> "Library":
+    def scan(self, entries: bool = True) -> "Library":
+        """Read the library. entries=False reads only the projects and experiments (fast, for menus)."""
         self.projects = []
         self.deleted = []
         if not self.root.exists():
@@ -294,7 +291,7 @@ class Library:
                 if not em and (edir / RUN_META).exists():
                     continue  # a run directly in a project folder is not part of the layout
                 exp = Experiment(em.get("name") or edir.name, edir, em.get("notes", ""), em.get("created", ""))
-                for rdir in self._dirs(edir):
+                for rdir in self._dirs(edir) if entries else ():
                     rm = read_json(rdir / RUN_META)
                     if rm:
                         exp.entries.append(Entry(rdir, rm, proj.name, exp.name))
@@ -302,7 +299,7 @@ class Library:
                 proj.experiments.append(exp)
             self.projects.append(proj)
         ddir = self.root / DELETED
-        if ddir.exists():
+        if entries and ddir.exists():
             for meta_path in ddir.rglob(RUN_META):
                 rm = read_json(meta_path)
                 if rm and not any(p.name == "runs" for p in meta_path.parents if ddir in p.parents):

@@ -21,7 +21,7 @@ Copy it to the other computer by USB stick, OneDrive, email and so on.
    address bar and press Enter) and run:
 
     ```bash
-    pip install "strata_ions-0.3.0-py3-none-any.whl[gui]"
+    pip install "strata_ions-0.4.0-py3-none-any.whl[gui]"
     strata shortcut
     ```
 
@@ -43,14 +43,14 @@ By hand: install the newer wheel the same way. If it has the same version number
 already installed, add `--force-reinstall --no-deps`:
 
 ```bash
-pip install --force-reinstall --no-deps strata_ions-0.3.0-py3-none-any.whl
+pip install --force-reinstall --no-deps strata_ions-0.4.0-py3-none-any.whl
 ```
 
 ## Notes
 
 - Runs are saved in the [library](library.md) in that computer's `Documents/STRATA`. To share
-  one library between computers, point both at a synced folder (*Change folder…* in the
-  Library tab, or `strata library path --set FOLDER`). Avoid running on both computers into the
+  one library between computers, point both at a synced folder (*Change folder…* on the
+  Library page, or `strata library path --set FOLDER`). Avoid running on both computers into the
   same experiment at the same moment while the folder is syncing.
 - The electronic stopping tables are derived from SRIM-2013 and follow SRIM's terms: free for
   personal, non-commercial and academic use (see `NOTICE.md`).

@@ -22,10 +22,10 @@ from .widgets import NumberSpin, OptionalNumber, PlaceholderDelegate, Section, f
 HINT = PlaceholderDelegate.HINT
 
 MODES = [
-    ("quick", "Quick: ion distribution + Kinchin-Pease damage"),
-    ("full", "Full damage cascades"),
-    ("monolayer", "Monolayer steps / surface sputtering"),
-    ("ions-only", "Ions only (no damage)"),
+    ("quick", "Quick", "The ion distribution and a Kinchin-Pease damage estimate, in seconds"),
+    ("full", "Full cascades", "Follows every recoil, as SRIM's detailed calculation does: damage in full, sputtering"),
+    ("monolayer", "Monolayer", "Full cascades with monolayer steps: best for surface sputtering"),
+    ("ions-only", "Ions only", "Just where the ions stop (no damage)"),
 ]
 
 FORMATS = [
@@ -105,6 +105,8 @@ def parse_composition(text: str) -> list:
         if not m or m.end() == pos:
             raise ValueError(f"cannot read '{text[pos:]}' in '{text}'")
         a, sym, n = m.groups()
+        if not a and sym in E.HYDROGEN_ALIASES:  # D, T
+            a, sym = str(E.HYDROGEN_ALIASES[sym]), "H"
         el = E.get(sym)  # KeyError for unknown symbols
         name = el.symbol if not a else f"{el.symbol}-{int(a)}"
         if a:
@@ -279,6 +281,7 @@ class LayerEditor(QWidget):
         if self.layers:
             self.table.selectRow(0)
         self._render_elements()
+        self.changed.emit()
 
     def to_list(self) -> list:
         out = []
@@ -304,6 +307,72 @@ class LayerEditor(QWidget):
     def current(self) -> int:
         r = self.table.currentRow()
         return r if 0 <= r < len(self.layers) else (0 if self.layers else -1)
+
+    def formula(self, i: int) -> str:
+        return formula_of(self.layers[i]["elements"]) if 0 <= i < len(self.layers) else ""
+
+    def select(self, i: int):
+        if 0 <= i < len(self.layers):
+            self.table.selectRow(i)
+            self._render_elements()
+
+    def summary(self) -> tuple:
+        """(big, small) text for the target box: 'Si', '2.33 g/cm³ · thick enough to stop the ions'."""
+        if not self.layers:
+            return "No target", "add a layer"
+        names = [L["name"] or self.formula(i) for i, L in enumerate(self.layers)]
+        if len(self.layers) == 1:
+            L = self.layers[0]
+            d = L["density"]
+            if d is None and len(L["elements"]) == 1:
+                try:
+                    d = element_defaults(L["elements"][0]["element"])["density"]
+                except Exception:
+                    d = None
+            th = L["thickness"].strip()
+            depth = "thick enough to stop the ions" if th.lower() == "auto" else th
+            dens = f"{d:.3g} g/cm³" if d else "density needed"
+            return names[0], f"{dens} · {depth}"
+        tops = [f"{L['thickness'].strip()}" for L in self.layers[:-1]]
+        return " / ".join(names), " + ".join(tops) + f" on {names[-1]}"
+
+    def update_layer(self, i: int, formula=None, density=None, thickness=None) -> bool:
+        """Change one layer from the target pop-up. density='default' clears it. False if a value is not valid."""
+        if not 0 <= i < len(self.layers):
+            return False
+        L = self.layers[i]
+        if formula is not None:
+            try:
+                parsed = parse_composition(formula)
+            except Exception:
+                return False
+            old_formula = formula_of(L["elements"])
+            old = {e["element"]: e for e in L["elements"]}
+            old_syms = {self._symbol(e["element"]) for e in L["elements"]}
+            L["elements"] = [dict(old.get(name, {"mass": None, "Ed": None, "El": None, "Es": None}), element=name,
+                                  fraction=n) for name, n in parsed]
+            if not (old_syms & {self._symbol(n) for n, _ in parsed}):
+                L["density"] = None  # a different material: its old density no longer applies
+            if L["name"] in ("", old_formula, "Diamond") or not (old_syms & {self._symbol(n) for n, _ in parsed}):
+                L["name"] = ""
+        if density is not None:
+            L["density"] = None if density == "default" else float(density)
+        if thickness is not None:
+            t = thickness.strip()
+            if t.lower() == "auto":
+                if i != len(self.layers) - 1:
+                    return False
+            else:
+                try:
+                    if parse_length_A(t) <= 0:
+                        return False
+                except ValueError:
+                    return False
+            L["thickness"] = t
+        self._render_layers()
+        self._render_elements()
+        self.changed.emit()
+        return True
 
     # ------------------------------------------------------------------ rendering
     def _render_layers(self):
@@ -511,18 +580,31 @@ class LayerEditor(QWidget):
             self._render_elements()
 
     # ------------------------------------------------------------------ buttons
-    def add_layer(self):
+    def add_layer(self, above=False):
+        """A new layer below the selected one (above it if it is the 'auto' substrate, or with above=True).
+
+        With above=True (the target pop-up's '+ Layer on top') the new layer is a 10 nm screen oxide,
+        the commonest cap; otherwise 100 nm of Si as before.
+        """
         r = self.current()
         new = {"name": "", "thickness": "100 nm", "density": None,
                "elements": [{"element": "Si", "fraction": 1.0, "mass": None, "Ed": None, "El": None, "Es": None}],
                "phase": "solid", "compound_correction": 1.0}
-        if r >= 0 and self.layers[r]["thickness"].strip().lower() == "auto" and r == len(self.layers) - 1:
+        if above:
+            new.update(thickness="10 nm", density=2.20, elements=[
+                {"element": "Si", "fraction": 1.0, "mass": None, "Ed": None, "El": None, "Es": None},
+                {"element": "O", "fraction": 2.0, "mass": None, "Ed": None, "El": None, "Es": None}])
+            pos = max(r, 0)
+            self.layers.insert(pos, new)
+        elif r >= 0 and self.layers[r]["thickness"].strip().lower() == "auto" and r == len(self.layers) - 1:
             # a new layer goes above an 'auto' substrate
             self.layers.insert(r, new)
             pos = r
         else:
             self.layers.insert(r + 1, new)
             pos = r + 1
+        if above:
+            pos = max(r, 0)
         self._render_layers()
         self.table.selectRow(pos)
         self._render_elements()
@@ -632,27 +714,27 @@ class JobEditor(QWidget):
         self.mass.setToolTip("Ion mass; 'default' uses the most abundant isotope (or the isotope you name)")
         self.energy = NumberSpin(0.001, 1e7, 50.0, 1.0, " keV", digits=7)
         self.angle = NumberSpin(0.0, 89.99, 0.0, 1.0, " °", digits=5)
-        self.angle.setToolTip("Angle of incidence from the surface normal")
-
+        self.angle.setToolTip("Tilt: the angle of incidence from the surface normal (7° is the usual tilt against "
+                              "channelling; STRATA's targets are amorphous, so it only changes the geometry)")
+        self.species.hide()  # the ion box in the setup bar edits it
         ion_box = QGroupBox("Ion")
         f = QFormLayout(ion_box)
-        f.addRow("Species", self.species)
-        f.addRow("", self.species_info)
-        f.addRow("Energy", self.energy)
-        f.addRow("Angle", self.angle)
+        f.addRow(self.species_info)
         f.addRow("Mass", self.mass)
 
         # ---- target
         self.layers = LayerEditor()
-        tgt_box = QGroupBox("Target (layers from the surface down)")
+        tgt_box = QGroupBox("Target layers, from the surface down")
         tl = QVBoxLayout(tgt_box)
         tl.addWidget(self.layers)
 
         # ---- simulation
         self.mode = QComboBox()
-        for v, label in MODES:
+        for i, (v, label, tip) in enumerate(MODES):
             self.mode.addItem(label, v)
-        self.mode.setToolTip(Simulation.model_fields["mode"].description)
+            self.mode.setItemData(i, tip, Qt.ItemDataRole.ToolTipRole)
+        self.mode.setToolTip("Quick: ion distribution + Kinchin-Pease damage, in seconds. Full cascades: every recoil, "
+                             "as SRIM's detailed calculation. Monolayer: for sputtering. Ions only: no damage.")
         self.ions = QSpinBox()
         self.ions.setRange(1, 2_000_000_000)
         self.ions.setValue(10000)
@@ -703,11 +785,9 @@ class JobEditor(QWidget):
         af.addRow("", reset)
         self.adv_section = Section("Advanced physics settings", adv_w)
 
-        sim_box = QGroupBox("Simulation")
+        sim_box = QGroupBox("Calculation")
         sl = QVBoxLayout(sim_box)
         sf = QFormLayout()
-        sf.addRow("Calculation", self.mode)
-        sf.addRow("Ions", self.ions)
         g = QHBoxLayout()
         g.addWidget(self.threads, 1)
         g.addWidget(QLabel("Seed"))
@@ -718,7 +798,7 @@ class JobEditor(QWidget):
 
         # ---- output
         self.fluence = OptionalNumber("optional, e.g. 1e15", minimum=0)
-        self.fluence.setToolTip("Ions per cm²: adds concentration (atoms/cm³) and dpa profiles")
+        self.fluence.setToolTip("Ions (or molecules) per cm²: gives concentrations in atoms/cm³ and dpa")
         self.formats = {}
         fg = QGridLayout()
         fg.setContentsMargins(0, 0, 0, 0)
@@ -728,27 +808,19 @@ class JobEditor(QWidget):
             cb.toggled.connect(self._emit)
             fg.addWidget(cb, i // 2, i % 2)
             self.formats[key] = cb
-        try:
-            import xlsxwriter  # noqa: F401
-        except ImportError:
+        from importlib.util import find_spec  # is it installed? (without the time it takes to import it)
+
+        if find_spec("xlsxwriter") is None:
             self.formats["xlsx"].setChecked(False)
             self.formats["xlsx"].setEnabled(False)
             self.formats["xlsx"].setToolTip("Needs the xlsxwriter package: pip install xlsxwriter")
-        try:
-            import h5py  # noqa: F401
-        except ImportError:
+        if find_spec("h5py") is None:
             self.formats["hdf5"].setEnabled(False)
             self.formats["hdf5"].setToolTip("Needs the h5py package: pip install h5py")
         self.autosave = QCheckBox("Save every run in the library")
         self.autosave.setChecked(True)
         self.autosave.setToolTip("Each run is filed under its project and experiment, in a folder named after the date "
                                  "and the run; nothing is overwritten")
-
-        out_box = QGroupBox("Output")
-        of = QFormLayout(out_box)
-        of.addRow("Fluence", self._with_unit(self.fluence, "ions/cm²"))
-        of.addRow("", self.autosave)
-        of.addRow("Files", fg)
 
         # ---- where the run belongs (the library)
         self.project = QComboBox()
@@ -761,24 +833,31 @@ class JobEditor(QWidget):
         self.experiment.setToolTip("The experiment within the project; type a new name to start one")
         self._choices = {}
         self.project.currentTextChanged.connect(self._project_changed)
+        self.project.lineEdit().setPlaceholderText("Unsorted")
+        self.experiment.lineEdit().setPlaceholderText("General")
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("What is this run for? e.g. 'match the SIMS profile of sample S12'")
         self.notes.setFixedHeight(54)
         self.notes.setTabChangesFocus(True)
         self.tags = QLineEdit()
         self.tags.setPlaceholderText("optional, separated by commas")
-        title_box = QGroupBox("This run")
-        tf = QFormLayout(title_box)
+        self.save_box = QGroupBox("Saving in the library")
+        tf = QFormLayout(self.save_box)
         tf.addRow("Project", self.project)
         tf.addRow("Experiment", self.experiment)
         tf.addRow("Title", self.title)
         tf.addRow("Notes", self.notes)
         tf.addRow("Tags", self.tags)
+        tf.addRow("", self.autosave)
+        tf.addRow("Files", fg)
+        self.target_box = tgt_box
 
+        # The setup bar shows the ion, energy, tilt, calculation, ions and fluence; this panel
+        # ("More settings") holds the rest.
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 4, 8, 8)
         lay.setSpacing(4)
-        for w in (title_box, ion_box, tgt_box, sim_box, out_box):
+        for w in (tgt_box, self.save_box, ion_box, sim_box):
             lay.addWidget(w)
         lay.addStretch(1)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)

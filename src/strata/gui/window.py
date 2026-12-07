@@ -9,24 +9,27 @@ import time
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSettings, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QSettings, QSignalBlocker, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
-    QSplitter, QStyle, QTabWidget, QToolButton, QVBoxLayout, QWidget,
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
+    QScrollArea, QSplitter, QStackedWidget, QTabBar, QToolButton, QVBoxLayout, QWidget,
 )
 
 from .. import __version__
 from .. import library as L
 from .. import updates
-from .batch_tab import BatchTab
+from . import icons
 from .editor import JobEditor, JobError, default_job_dict, friendly_error
-from .library_tab import LibraryTab
+from .preview import PreviewWorker
 from .results_view import ResultsView
-from .stopping_tab import StoppingTab
+from .setup_card import SetupCard
 from .theme import DARK, LIGHT, palette, stylesheet, system_prefers_dark
 from .update_ui import UpdateBar, UpdateDialog, UpdateWorker, show_notes
-from .worker import BatchWorker, RunWorker, warm_up
+from .worker import BatchWorker, RunWorker
+
+# The Batch, Stopping powers and Library pages (and the charting library) are built the first
+# time they are opened, so the window appears quickly.
 
 JOB_FILTER = "STRATA job files (*.toml *.json);;SRIM TRIM.IN files (*.IN *.in);;All files (*)"
 
@@ -87,7 +90,18 @@ def write_job_file(path: Path, data: dict, sweep: dict = None):
     write_job_dict(path, data, sweep)
 
 
+class _PageLayout(QVBoxLayout):
+    """Holds a page in a scroll area. A word-wrapped label gives a layout 'height for width', and Qt then makes a
+    scroll area's page as tall as it would like to be rather than as tall as the window: the batch chart sat below
+    the fold even in a tall window. Without it the page fills the window and scrolls only below its minimum."""
+
+    def hasHeightForWidth(self):  # noqa: N802 (Qt API)
+        return False
+
+
 class MainWindow(QMainWindow):
+    PAGES = ["Results", "Batch", "Stopping powers", "Library", "Log"]
+
     def __init__(self, path=None):
         super().__init__()
         self.settings = QSettings("STRATA", "STRATA")
@@ -101,48 +115,75 @@ class MainWindow(QMainWindow):
         self.last_job = None
         self._t_start = 0.0
         self._t_batch = 0.0
+        self._shown = "none"  # what the Results page shows: none, preview or run
+        self._run_dict = None  # the setup of the run on show, to notice when it changes
+        self._last_preview = None
+        self._saved_sweep = None  # the last session's batch, until the Batch page is opened
+        self._batch = self._library = self._stopping = None
+        self._library_stale = True
+        self.lib = L.Library()
 
         self.setWindowIcon(app_icon())
         self.setAcceptDrops(True)
 
-        # ---- panels
+        # ---- the setup: the bar on top; everything else in the 'More settings' panel
         self.editor = JobEditor()
-        self.scroll = QScrollArea(objectName="SetupScroll")
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setWidget(self.editor)
-        self.scroll.setMinimumWidth(400)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.card = SetupCard(self.editor, self.settings, self.theme)
+        self.drawer = QScrollArea(objectName="Drawer")
+        self.drawer.setWidgetResizable(True)
+        self.drawer.setWidget(self.editor)
+        self.drawer.setMinimumWidth(470)
+        self.drawer.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.drawer.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.drawer.hide()
+
+        # ---- pages
         self.results = ResultsView(self.theme)
-        self.library = LibraryTab(self.theme)
-        self.batch = BatchTab(self.theme)
-        self.stopping = StoppingTab(self.theme)
         self.log = QPlainTextEdit(objectName="Log")
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(5000)
-        self.tabs = QTabWidget()
-        self.tabs.addTab(self.results, "Results")
-        self.tabs.addTab(self.library, "Library")
-        self.tabs.addTab(self.batch, "Batch")
-        self.tabs.addTab(self.stopping, "Stopping powers")
-        self.tabs.addTab(self.log, "Log")
+        self.page_bar = QTabBar(objectName="Pages")
+        self.page_bar.setDrawBase(False)
+        self.page_bar.setExpanding(False)
+        for name in self.PAGES:
+            self.page_bar.addTab(name)
+        self.stack = QStackedWidget()
+        for w in (self.results, QWidget(), QWidget(), QWidget(), self.log):
+            self.stack.addWidget(w)
+        self.page_row = QHBoxLayout()
+        self.page_row.setContentsMargins(8, 2, 8, 0)
+        self.page_row.setSpacing(2)
+        self.page_row.addWidget(self.page_bar)
+        self.page_row.addStretch(1)
+        content = QWidget()
+        cl = QVBoxLayout(content)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setSpacing(2)
+        cl.addLayout(self.page_row)
+        cl.addWidget(self.stack, 1)
         self.split = QSplitter(Qt.Orientation.Horizontal)
-        self.split.addWidget(self.scroll)
-        self.split.addWidget(self.tabs)
-        self.split.setStretchFactor(1, 1)
-        self.split.setSizes([450, 950])
+        self.split.addWidget(content)
+        self.split.addWidget(self.drawer)
+        self.split.setStretchFactor(0, 1)
+        self.split.setSizes([900, 480])
         self.split.setChildrenCollapsible(False)
         self.update_bar = UpdateBar()
         central = QWidget()
-        cl = QVBoxLayout(central)
-        cl.setContentsMargins(0, 0, 0, 0)
-        cl.setSpacing(0)
-        bar_row = QVBoxLayout()
-        bar_row.setContentsMargins(8, 6, 8, 4)
-        bar_row.addWidget(self.update_bar)
-        cl.addLayout(bar_row)
-        cl.addWidget(self.split, 1)
+        v = QVBoxLayout(central)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        top = QVBoxLayout()
+        top.setContentsMargins(10, 8, 10, 4)
+        top.setSpacing(6)
+        top.addWidget(self.update_bar)
+        top.addWidget(self.card)
+        v.addLayout(top)
+        v.addWidget(self.split, 1)
         self.setCentralWidget(central)
+        self.preview = PreviewWorker(self)
+        self.preview.ready.connect(self._preview_ready)
+        self.preview.failed.connect(self._preview_failed)
+        self.preview.state.connect(self._preview_state)
 
         # ---- workers
         self.worker = RunWorker(self)
@@ -152,7 +193,7 @@ class MainWindow(QMainWindow):
         self.worker.failed.connect(self._run_failed)
         self.bworker = BatchWorker(self)
         self.bworker.status.connect(self._status)
-        self.bworker.progress.connect(self.batch.progress)
+        self.bworker.progress.connect(lambda *a: self.batch.progress(*a))
         self.bworker.progress.connect(self._progress)
         self.bworker.run_started.connect(self._batch_run_started)
         self.bworker.run_done.connect(self._batch_run_done)
@@ -184,20 +225,18 @@ class MainWindow(QMainWindow):
 
         self._make_actions()
         self._make_menus()
-        self._make_toolbar()
+        self._make_result_buttons()
         self._make_statusbar()
 
         self.editor.changed.connect(self._edited)
-        self.library.changed.connect(lambda: self.editor.set_library_choices(self.library.choices()))
-        self.library.open_run.connect(self.open_run_folder)
-        self.library.use_setup.connect(self.use_setup)
-        self.library.load_batch.connect(self.load_batch_folder)
-        self.batch.run_clicked.connect(self.run_batch)
-        self.batch.stop_clicked.connect(self.stop)
-        self.batch.save_clicked.connect(self.save_batch_file)
-        self.batch.open_clicked.connect(self.open_dialog)
-        self.batch.changed.connect(self._batch_edited)
-        self.tabs.currentChanged.connect(self._tab_changed)
+        self.card.run_clicked.connect(self.run)
+        self.card.stop_clicked.connect(self.stop)
+        self.card.settings_toggled.connect(self._toggle_drawer)
+        self.card.place_clicked.connect(lambda: self._open_drawer_at(self.editor.save_box, self.editor.project))
+        self.card.target_details.connect(lambda: self._open_drawer_at(self.editor.target_box))
+        self.results.run_again.connect(self.run)
+        self.results.show_estimate.connect(self._show_estimate)
+        self.page_bar.currentChanged.connect(self._page_changed)
 
         self.apply_theme()
         try:
@@ -205,45 +244,217 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self._restore(path)
-        warm_up()
+        self._page_changed(0)
+        QTimer.singleShot(30, self._after_show)
+
+    # ------------------------------------------------------------------ pages, built when first opened
+    @staticmethod
+    def _scrolled(w):
+        """A page that scrolls when the window is too small for it (laptop screens), and fills it otherwise."""
+        sa = QScrollArea()
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QScrollArea.Shape.NoFrame)
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        holder = QWidget()
+        lay = _PageLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(w)
+        sa.setWidget(holder)
+        return sa
+
+    def _install_page(self, i, w):
+        old = self.stack.widget(i)
+        cur = self.stack.currentIndex()
+        self.stack.insertWidget(i, w)
+        self.stack.removeWidget(old)
+        old.deleteLater()
+        self.stack.setCurrentIndex(cur)
+
+    @property
+    def batch(self):
+        if self._batch is None:
+            from .batch_tab import BatchTab
+
+            b = self._batch = BatchTab(self.theme)
+            b.run_clicked.connect(self.run_batch)
+            b.stop_clicked.connect(self.stop)
+            b.save_clicked.connect(self.save_batch_file)
+            b.open_clicked.connect(self.open_dialog)
+            if self._saved_sweep:
+                b.set_sweep(self._saved_sweep)
+            b.changed.connect(self._batch_edited)
+            self._install_page(1, self._scrolled(b))
+            self._update_placeholders()
+        return self._batch
+
+    @property
+    def stopping(self):
+        if self._stopping is None:
+            from .stopping_tab import StoppingTab
+
+            self._stopping = StoppingTab(self.theme)
+            self._install_page(2, self._scrolled(self._stopping))
+        return self._stopping
+
+    @property
+    def library(self):
+        if self._library is None:
+            from .library_tab import LibraryTab
+
+            lt = self._library = LibraryTab(self.theme, lib=self.lib)
+            lt.changed.connect(self._library_changed)
+            lt.open_run.connect(self.open_run_folder)
+            lt.use_setup.connect(self.use_setup)
+            lt.load_batch.connect(self.load_batch_folder)
+            self._install_page(3, lt)
+            self._library_stale = True
+        if self._library_stale:
+            self._library_stale = False
+            self._library.refresh()
+        return self._library
+
+    def _library_changed(self):
+        with QSignalBlocker(self.editor):
+            self.editor.set_library_choices(self.lib.choices())
+        self.card.refresh_place()
+
+    def _refresh_library(self, select=None):
+        if self._library is not None and self.page_bar.currentIndex() == 3:
+            self._library.refresh(select=select)
+        else:
+            self._library_stale = True
+
+    def show_page(self, name):
+        self.page_bar.setCurrentIndex(self.PAGES.index(name))
+
+    def _page_changed(self, i):
+        name = self.PAGES[i]
+        if name == "Batch":
+            self.batch
+        elif name == "Stopping powers":
+            self.stopping.set_job(self.editor.to_dict())
+        elif name == "Library":
+            self.library
+        self.stack.setCurrentIndex(i)
+        wide = name in ("Library", "Log")  # these pages get the whole window
+        self.card.setVisible(not wide)
+        self.drawer.setVisible(not wide and self.card.more.isChecked())
+        for b in self.result_buttons:
+            b.setVisible(name == "Results")
+
+    def _after_show(self):
+        """What can wait until the window is on screen: the library's projects and the engine."""
+        try:
+            if self._library is None:
+                self.lib.root = L.library_root()
+                self.lib.scan(entries=False)
+        except Exception:
+            pass
+        self._library_changed()
+        self.preview.start_engine()
+        self._setup_changed()
+
+    # ------------------------------------------------------------------ the 'More settings' panel
+    def _toggle_drawer(self, on):
+        self.drawer.setVisible(on and self.card.isVisible())
+        with QSignalBlocker(self.a_setup):
+            self.a_setup.setChecked(on)
+
+    def _open_drawer_at(self, widget, focus=None):
+        if not self.card.isVisible():
+            self.show_page("Results")
+        self.card.more.setChecked(True)
+        QTimer.singleShot(0, lambda: self.drawer.ensureWidgetVisible(widget, 0, 0))
+        if focus is not None:
+            focus.setFocus()
+
+    # ------------------------------------------------------------------ the estimate
+    def _setup_changed(self):
+        """After any change to the setup: is the run on show still this setup? And a new estimate."""
+        self.card.refresh()  # a loaded job sets the ion before the target, so redraw both boxes at the end
+        self.card.refresh_place()
+        d = self.editor.to_dict()
+        if self._stopping is not None and self.page_bar.currentIndex() == 2:
+            self._stopping.set_job(d)
+        if self._shown == "run" and self._run_dict is not None:
+            same = _setup_key(d) == _setup_key(self._run_dict)
+            self.results.mark_stale(None if same else
+                                    f"The setup has changed since this run ({self._run_dict_title}). The estimate "
+                                    "above is for the new setup.")
+        if not (self.worker.busy() or self.bworker.busy()):
+            self.preview.request(d)
+
+    def _preview_ready(self, res, seconds):
+        self._last_preview = (res, seconds)
+        self.card.answer.show_results(res, seconds)
+        if self._shown != "run" and not self.worker.busy():
+            self.results.show_preview(res, seconds, int(self.editor.ions.value()), self.editor.mode.currentText())
+            self._shown = "preview"
+
+    def _preview_failed(self, msg):
+        first = (msg or "check the setup").strip().splitlines()[0]
+        self.card.answer.set_status("ESTIMATE · the setup needs attention", "–", first)
+        if self._shown != "run":
+            self.results.clear()
+            self.results.heading.setText("The setup needs attention")
+            self.results.subheading.setText(msg)
+
+    def _preview_state(self, state):
+        if state == "starting":
+            self.card.answer.set_status("ESTIMATE · starting the engine…", "…", "loading the simulation engine")
+        elif state == "running" and self.card.answer.res is not None:
+            self.card.answer.set_status("ESTIMATE · updating…")
+
+    def _show_estimate(self):
+        self._shown = "preview"
+        self._run_dict = None
+        self.results.mark_stale(None)
+        if self._last_preview is not None:
+            self.results.show_preview(*self._last_preview, int(self.editor.ions.value()),
+                                      self.editor.mode.currentText())
+        for a in (self.a_save_results, self.a_report, self.a_folder, self.a_export):
+            a.setEnabled(False)
 
     # ------------------------------------------------------------------ building
-    def _icon(self, name):
-        return self.style().standardIcon(getattr(QStyle.StandardPixmap, name))
-
     def _make_actions(self):
         A = QAction
-        self.a_new = A(self._icon("SP_FileIcon"), "&New", self, shortcut=QKeySequence.StandardKey.New,
-                       triggered=self.new_job)
-        self.a_open = A(self._icon("SP_DialogOpenButton"), "&Open…", self, shortcut=QKeySequence.StandardKey.Open,
-                        triggered=self.open_dialog)
-        self.a_save = A(self._icon("SP_DialogSaveButton"), "&Save", self, shortcut=QKeySequence.StandardKey.Save,
-                        triggered=self.save)
+        self.a_new = A("&New", self, shortcut=QKeySequence.StandardKey.New, triggered=self.new_job)
+        self.a_open = A("&Open…", self, shortcut=QKeySequence.StandardKey.Open, triggered=self.open_dialog)
+        self.a_save = A("&Save", self, shortcut=QKeySequence.StandardKey.Save, triggered=self.save)
         self.a_save_as = A("Save &as…", self, shortcut=QKeySequence("Ctrl+Shift+S"), triggered=self.save_as)
         self.a_export_trim = A("Export TRIM.IN…", self, triggered=self.export_trim_in)
-        self.a_save_results = A(self._icon("SP_DriveFDIcon"), "Save to library", self, shortcut=QKeySequence("Ctrl+R"),
-                                triggered=self.save_results)
+        self.a_save_results = A("Save to library", self, shortcut=QKeySequence("Ctrl+R"), triggered=self.save_results)
         self.a_save_results.setToolTip("File the results of the last run in the library (when they were not saved "
                                        "automatically)")
         self.a_export = A("&Export results to a folder…", self, triggered=self.export_results)
+        self.a_export.setIconText("Export…")
         self.a_open_run = A("Open a saved &run…", self, triggered=self.open_run_dialog)
-        self.a_report = A(self._icon("SP_FileDialogContentsView"), "Open re&port", self, triggered=self.open_report)
-        self.a_folder = A(self._icon("SP_DirOpenIcon"), "Open results &folder", self, triggered=self.open_folder)
+        self.a_report = A("Open re&port", self, triggered=self.open_report)
+        self.a_report.setIconText("Report")
+        self.a_report.setToolTip("Open the HTML report of this run")
+        self.a_folder = A("Open results &folder", self, triggered=self.open_folder)
+        self.a_folder.setIconText("Folder")
+        self.a_folder.setToolTip("Open the run's folder in the library")
         self.a_quit = A("&Quit", self, shortcut=QKeySequence.StandardKey.Quit, triggered=self.close)
-        self.a_run = A(self._icon("SP_MediaPlay"), "Run", self, shortcut=QKeySequence("F5"), triggered=self.run)
+        self.a_run = A("Run", self, shortcut=QKeySequence("F5"), triggered=self.run)
         self.a_run.setToolTip("Run the simulation (F5)")
-        self.a_stop = A(self._icon("SP_MediaStop"), "Stop", self, shortcut=QKeySequence("Shift+F5"), triggered=self.stop)
+        self.a_stop = A("Stop", self, shortcut=QKeySequence("Shift+F5"), triggered=self.stop)
         self.a_stop.setToolTip("Stop and keep the ions finished so far (Shift+F5)")
         self.a_stop.setEnabled(False)
         self.a_batch = A("Run &batch", self, shortcut=QKeySequence("Ctrl+F5"), triggered=self.run_batch)
-        self.a_help = A(self._icon("SP_MessageBoxQuestion"), "Help", self, shortcut=QKeySequence.StandardKey.HelpContents,
+        self.a_help = A("Help", self, shortcut=QKeySequence.StandardKey.HelpContents,
                         triggered=lambda: self._help("index.md"))
         self.a_about = A("&About STRATA", self, triggered=self.about)
         for a in (self.a_save_results, self.a_report, self.a_folder, self.a_export):
             a.setEnabled(False)
-        self.a_setup = A("Setup panel", self, checkable=True, checked=True, shortcut=QKeySequence("F9"),
-                         toggled=lambda on: self.scroll.setVisible(on))
-        self.a_setup.setToolTip("Show or hide the setup panel on the left (F9), e.g. to give the Library more room")
+        self.a_setup = A("More settings panel", self, checkable=True, checked=False, shortcut=QKeySequence("F9"),
+                         toggled=lambda on: self.card.more.setChecked(on))
+        self.a_setup.setToolTip("Layers and elements in detail, saving, files, threads, seed and physics options (F9)")
+        self.page_actions = []
+        for i, name in enumerate(self.PAGES):
+            a = A(name, self, shortcut=QKeySequence(f"Ctrl+{i + 1}"))
+            a.triggered.connect(lambda _=False, k=i: self.page_bar.setCurrentIndex(k))
+            self.page_actions.append(a)
         self.theme_group = QActionGroup(self)
         self.theme_actions = {}
         for key, label in (("system", "Follow the system setting"), ("light", "Light"), ("dark", "Dark")):
@@ -272,6 +483,9 @@ class MainWindow(QMainWindow):
         for a in (self.a_run, self.a_stop, self.a_batch):
             r.addAction(a)
         v = mb.addMenu("&View")
+        for a in self.page_actions:
+            v.addAction(a)
+        v.addSeparator()
         v.addAction(self.a_setup)
         t = v.addMenu("Theme")
         for a in self.theme_actions.values():
@@ -293,24 +507,16 @@ class MainWindow(QMainWindow):
                         self.add_shortcut)
         h.addAction(self.a_about)
 
-    def _make_toolbar(self):
-        tb = self.addToolBar("Main")
-        tb.setObjectName("MainToolbar")
-        tb.setMovable(False)
-        tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        for a in (self.a_new, self.a_open, self.a_save):
-            tb.addAction(a)
-        tb.addSeparator()
-        tb.addAction(self.a_run)
-        run_btn = tb.widgetForAction(self.a_run)
-        if isinstance(run_btn, QToolButton):
-            run_btn.setObjectName("RunButton")
-        tb.addAction(self.a_stop)
-        tb.addSeparator()
-        for a in (self.a_report, self.a_folder, self.a_save_results):
-            tb.addAction(a)
-        tb.addSeparator()
-        tb.addAction(self.a_help)
+    def _make_result_buttons(self):
+        """Report, Folder, Export and Save to library, beside the page names (on the Results page)."""
+        self.result_buttons = []
+        for a in (self.a_report, self.a_folder, self.a_export, self.a_save_results):
+            b = QToolButton(objectName="Flat")
+            b.setDefaultAction(a)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.page_row.addWidget(b)
+            self.result_buttons.append(b)
 
     def _make_statusbar(self):
         sb = self.statusBar()
@@ -347,18 +553,22 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         app.setPalette(palette(self.theme))
         app.setStyleSheet(stylesheet(self.theme))
-        for w in (self.results, self.library, self.batch, self.stopping):
-            w.set_theme(self.theme)
+        for w in (self.results, self._library, self._batch, self._stopping, self.card):
+            if w is not None:
+                w.set_theme(self.theme)
+        c = self.theme.text2
+        for a, ic in ((self.a_report, icons.document), (self.a_folder, icons.folder), (self.a_export, icons.export),
+                      (self.a_save_results, icons.save)):
+            a.setIcon(ic(c))
 
     # ------------------------------------------------------------------ settings
     def _restore(self, path):
-        self.library.refresh()
         g = self.settings.value("geometry")
         if isinstance(g, QByteArray) and not g.isEmpty():
             self.restoreGeometry(g)
         else:
-            self.resize(1400, 900)
-        s = self.settings.value("splitter")
+            self.resize(1360, 860)
+        s = self.settings.value("splitter2")
         if isinstance(s, QByteArray) and not s.isEmpty():
             self.split.restoreState(s)
         self._fill_recent()
@@ -370,8 +580,7 @@ class MainWindow(QMainWindow):
             try:
                 d = json.loads(last)
                 self.editor.set_dict(d.get("job", default_job_dict()))
-                if d.get("sweep"):
-                    self.batch.set_sweep(d["sweep"])
+                self._saved_sweep = d.get("sweep") or None
                 p = d.get("path")
                 if p and Path(p).exists():
                     self.path = Path(p)
@@ -403,9 +612,10 @@ class MainWindow(QMainWindow):
                 self._log(f"Could not finish the update: {exc}")
             self._pending_install = None
         self.settings.setValue("geometry", self.saveGeometry())
-        self.settings.setValue("splitter", self.split.saveState())
+        self.settings.setValue("splitter2", self.split.saveState())
+        sweep = self._batch.sweep_dict() if self._batch is not None else self._saved_sweep
         self.settings.setValue("last_job", json.dumps({
-            "job": self.editor.to_dict(), "sweep": self.batch.sweep_dict(), "path": str(self.path) if self.path else None,
+            "job": self.editor.to_dict(), "sweep": sweep, "path": str(self.path) if self.path else None,
             "file_has_sweep": self.file_has_sweep, "dirty": self.dirty}))
         e.accept()
 
@@ -432,17 +642,12 @@ class MainWindow(QMainWindow):
         self.dirty = True
         self._update_title()
         self._update_placeholders()
-        if self.tabs.currentWidget() is self.stopping:
-            self.stopping.set_job(self.editor.to_dict())
+        self._setup_changed()
 
     def _batch_edited(self):
         if self.file_has_sweep:
             self.dirty = True
             self._update_title()
-
-    def _tab_changed(self, i):
-        if self.tabs.widget(i) is self.stopping:
-            self.stopping.set_job(self.editor.to_dict())
 
     def _update_title(self):
         name = self.path.name if self.path else "untitled"
@@ -451,15 +656,18 @@ class MainWindow(QMainWindow):
     def _save_base(self) -> Path:
         """Where job files are saved by default: the current experiment's folder in the library."""
         p, x = self.editor.library_place()
-        lib = self.library.lib
+        lib = self.lib
         exp = lib.experiment(p, x)
         if exp is not None:
             return exp.path
         return self.path.parent if self.path is not None else lib.root
 
     def _update_placeholders(self):
+        if self._batch is None:
+            return
         p, x = self.editor.library_place()
-        self.batch.dest.setText(f"Saved in the library under {p} › {x} (set on the left, under 'This run')")
+        self._batch.dest.setText(f"Saved in the library under {p} › {x} (change it with the folder button in the "
+                                 "setup bar)")
 
     def _status(self, text):
         self.msg.setText(text)
@@ -476,6 +684,8 @@ class MainWindow(QMainWindow):
         self.bar.setValue(0)
         self.rate.setText("")
         self.editor.setEnabled(not on)
+        self.card.set_running(on)
+        self.preview.pause(on)
         if on:
             self.timer.start(400)
         else:
@@ -491,6 +701,7 @@ class MainWindow(QMainWindow):
         self.dirty = False
         self._update_title()
         self._update_placeholders()
+        self._setup_changed()
 
     def open_dialog(self):
         start = str(self.path.parent) if self.path else self.settings.value("last_dir", str(Path.home()))
@@ -526,8 +737,9 @@ class MainWindow(QMainWindow):
         self.file_has_sweep = bool(sweep)
         if sweep:
             self.batch.set_sweep(sweep)
-            self.tabs.setCurrentWidget(self.batch)
+            self.show_page("Batch")
         self.dirty = False
+        self._setup_changed()
         self.settings.setValue("last_dir", str(path.parent))
         self._add_recent(path)
         self._update_title()
@@ -624,12 +836,14 @@ class MainWindow(QMainWindow):
         if self.editor.autosave.isChecked():
             project, experiment = self.editor.library_place()
             try:
-                save_dir = self.library.lib.new_run_dir(job, project, experiment, label=self.editor.run_label())
+                save_dir = self.lib.new_run_dir(job, project, experiment, label=self.editor.run_label())
             except OSError as e:
                 QMessageBox.warning(self, "Cannot save in the library", f"{e}\n\nThe run will not be saved.")
             meta = dict(project=project, experiment=experiment, label=self.editor.run_label(),
                         notes=self.editor.run_notes(), tags=self.editor.run_tags())
         self._run_place = meta
+        self._run_dict = self.editor.to_dict()
+        self._run_dict_title = job.title.replace(" -> ", " → ")
         self.last_job = job
         self.last_res = None
         self.last_saved = None
@@ -639,7 +853,9 @@ class MainWindow(QMainWindow):
         self.results.fluence = self.editor.fluence_value()
         self.worker.start(job, save_dir, self.editor.selected_formats(), self.editor.fluence_value(), meta)
         self._set_running(True)
-        self.tabs.setCurrentWidget(self.results)
+        self._shown = "run"
+        self.results.show_starting(job)
+        self.show_page("Results")
         self._log(f"Run: {job.title}, {job.simulation.ions:,} ions, {job.simulation.mode} mode")
 
     def stop(self):
@@ -695,7 +911,7 @@ class MainWindow(QMainWindow):
         self._status(msg)
         if saved:
             self._log(f"Saved in {saved}")
-            self.library.refresh(select=Path(saved))
+            self._refresh_library(select=Path(saved))
         for w in s.get("warnings", []):
             self._log(f"Warning: {w}")
         for a in (self.a_report, self.a_export):
@@ -707,8 +923,8 @@ class MainWindow(QMainWindow):
         self._set_running(False)
         self._log(tb)
         last = [ln for ln in tb.strip().splitlines() if ln.strip()][-1]
-        self.msg.setText("The run failed; see the Log tab")
-        QMessageBox.critical(self, "The run failed", f"{last}\n\nThe Log tab has the details.")
+        self.msg.setText("The run failed; see the Log page")
+        QMessageBox.critical(self, "The run failed", f"{last}\n\nThe Log page has the details.")
 
     def save_results(self):
         """File the last run in the library (when it was not saved automatically)."""
@@ -717,7 +933,7 @@ class MainWindow(QMainWindow):
         project, experiment = self.editor.library_place()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            folder = self.library.lib.new_run_dir(self.last_res.job, project, experiment, label=self.editor.run_label())
+            folder = self.lib.new_run_dir(self.last_res.job, project, experiment, label=self.editor.run_label())
             L.save_run(self.last_res, folder, self.editor.selected_formats() or ["json"], self.editor.fluence_value(),
                        project, experiment, self.editor.run_label(), self.editor.run_notes(), self.editor.run_tags())
         except Exception as e:
@@ -728,7 +944,7 @@ class MainWindow(QMainWindow):
         self.last_saved = folder
         self.a_folder.setEnabled(True)
         self.a_save_results.setEnabled(False)
-        self.library.refresh(select=folder)
+        self._refresh_library(select=folder)
         self._status(f"Saved in the library: {project} › {experiment}")
 
     def export_results(self):
@@ -756,7 +972,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ saved runs
     def open_run_dialog(self):
-        d = QFileDialog.getExistingDirectory(self, "Open a saved run (its folder)", str(self.library.lib.root))
+        d = QFileDialog.getExistingDirectory(self, "Open a saved run (its folder)", str(self.lib.root))
         if d:
             self.open_run_folder(Path(d))
 
@@ -773,6 +989,8 @@ class MainWindow(QMainWindow):
         meta = L.read_json(path / L.RUN_META)
         self.last_res = res
         self.last_saved = path
+        self._shown = "run"
+        self._run_dict = None  # a saved run: not compared with the setup above
         place = f"{meta['project']} › {meta['experiment']}\n{path}" if meta.get("project") else str(path)
         self.results.show_results(res, meta.get("fluence_cm2"), place)
         if meta.get("title"):
@@ -780,7 +998,7 @@ class MainWindow(QMainWindow):
         for a in (self.a_report, self.a_folder, self.a_export):
             a.setEnabled(True)
         self.a_save_results.setEnabled(False)
-        self.tabs.setCurrentWidget(self.results)
+        self.show_page("Results")
         self._status(f"Opened the saved run {path.name}")
 
     def use_setup(self, job_file):
@@ -797,6 +1015,8 @@ class MainWindow(QMainWindow):
         self.dirty = True
         self._update_title()
         self._update_placeholders()
+        self._setup_changed()
+        self.show_page("Results")
         self._status(f"Loaded the setup of {Path(job_file).parent.name}; change it and press Run")
 
     def load_batch_folder(self, folder):
@@ -822,7 +1042,8 @@ class MainWindow(QMainWindow):
         self.dirty = True
         self._update_title()
         self._update_placeholders()
-        self.tabs.setCurrentWidget(self.batch)
+        self._setup_changed()
+        self.show_page("Batch")
 
     @staticmethod
     def _read_job_dict(path: Path) -> dict:
@@ -863,8 +1084,8 @@ class MainWindow(QMainWindow):
             return
         sweep = self.batch.sweep_dict()
         if not sweep:
-            QMessageBox.information(self, "Nothing to vary", "Add at least one parameter with values in the Batch tab.")
-            self.tabs.setCurrentWidget(self.batch)
+            QMessageBox.information(self, "Nothing to vary", "Add at least one parameter with values on the Batch page.")
+            self.show_page("Batch")
             return
         if self.batch.n_runs() < 0:
             QMessageBox.warning(self, "Check the batch", "To pair the lists in order they must be the same length.")
@@ -888,7 +1109,7 @@ class MainWindow(QMainWindow):
         project, experiment = self.editor.library_place()
         title = self.editor.run_label() or _batch_title(plan, list(sweep["parameters"]), [])
         try:
-            outdir = self.library.lib.new_run_dir(plan[0][1], project, experiment, kind="batch", batch_title=title)
+            outdir = self.lib.new_run_dir(plan[0][1], project, experiment, kind="batch", batch_title=title)
         except OSError as e:
             QMessageBox.warning(self, "Cannot save in the library", str(e))
             return
@@ -897,7 +1118,7 @@ class MainWindow(QMainWindow):
         total_ions = sum(j.simulation.ions for _, j in plan)
         self._t_batch = time.time()
         self.batch.started(outdir)
-        self.tabs.setCurrentWidget(self.batch)
+        self.show_page("Batch")
         fmts = list(dict.fromkeys((self.editor.selected_formats() or ["json"]) + ["raw"]))
         self.bworker.start(source, outdir, fmts, self.editor.fluence_value(), meta)
         self._set_running(True)
@@ -917,14 +1138,14 @@ class MainWindow(QMainWindow):
         self._set_running(False)
         self.batch.finished(batch, time.time() - self._t_batch)
         self._status(self.batch.state.text())
-        self.library.refresh(select=batch.outdir if batch.runs else None)
+        self._refresh_library(select=batch.outdir if batch.runs else None)
 
     def _batch_failed(self, tb):
         self._set_running(False)
         self.batch.failed()
         self._log(tb)
         last = [ln for ln in tb.strip().splitlines() if ln.strip()][-1]
-        QMessageBox.critical(self, "The batch failed", f"{last}\n\nThe Log tab has the details.")
+        QMessageBox.critical(self, "The batch failed", f"{last}\n\nThe Log page has the details.")
 
     # ------------------------------------------------------------------ misc
     # ------------------------------------------------------------------ updates
@@ -1049,6 +1270,11 @@ class MainWindow(QMainWindow):
                 break
 
 
+def _setup_key(d: dict) -> str:
+    """The parts of a setup that change the physics (not its title, notes or files)."""
+    return json.dumps({k: d.get(k) for k in ("ion", "target", "simulation")}, sort_keys=True, default=str)
+
+
 def _dur(s):
     s = int(round(s or 0))
     if s < 60:
@@ -1065,7 +1291,7 @@ def install_excepthook(win):
         text = "".join(traceback.format_exception(etype, value, tb))
         try:
             win._log(text)
-            QMessageBox.critical(win, "Something went wrong", f"{etype.__name__}: {value}\n\nThe Log tab has the details.")
+            QMessageBox.critical(win, "Something went wrong", f"{etype.__name__}: {value}\n\nThe Log page has the details.")
         except Exception:
             sys.__excepthook__(etype, value, tb)
 

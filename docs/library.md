@@ -31,22 +31,23 @@ calculation mode, plus your title if you gave one. Names never clash: a second r
 same minute gets `_2` on the end. Nothing is ever overwritten.
 
 The library folder is `Documents/STRATA` unless you choose another one (**Change folder…** in
-the Library tab, or `strata library path --set FOLDER`). The `STRATA_LIBRARY` environment
+on the Library page, or `strata library path --set FOLDER`). The `STRATA_LIBRARY` environment
 variable overrides both, which is handy for scripts.
 
 ## In the desktop app
 
-**Before a run**, the *This run* box at the top of the setup panel says where the run belongs.
-Pick a project and an experiment, or type a new name to start one. Give it a title if you like,
-and a note on what it is for, such as "match the SIMS profile of wafer W3". With
-*Save every run in the library* ticked (the default), every run is filed automatically when it
-finishes, even if you stop it early. A stopped run is marked as such.
+**Before a run**, the setup bar shows where the run will be filed, as *Project › Experiment*.
+Click it to open *Saving in the library* in the More settings panel: pick a project and an
+experiment, or type a new name to start one. Give the run a title if you like, and a note on
+what it is for, such as "match the SIMS profile of wafer W3". With *Save every run in the
+library* ticked (the default), every run is filed automatically when it finishes, even if you
+stop it early. A stopped run is marked as such.
 
-**The Library tab** lists every run, newest first, with its date, ion, energy, target, mode,
-projected range, vacancies and notes. Right-click the column headings to show or hide columns.
-Press F9 to hide the setup panel when you want more room.
+**The Library page** (Ctrl+4) lists every run, newest first, with its date, ion, energy,
+target, mode, projected range, vacancies and notes. Right-click the column headings to show or
+hide columns. The page uses the whole window; the setup bar comes back when you go to Results.
 
-![The Library tab](images/gui-library.png)
+![The Library page](images/gui-library.png)
 
 - **Find runs.** Click a project or experiment on the left, or *Last 7 days*, and type in the
   search box. Every word must match somewhere in the title, notes, tags, ion, energy, target,
@@ -55,9 +56,9 @@ Press F9 to hide the setup panel when you want more room.
 - **See what a run was.** Select it. You can edit the title, notes and tags in place; they
   are saved as you type. Underneath are the setup, the key results and where the files are,
   next to its ion distribution.
-- **Reopen it.** *Open results* (or double-click) shows the run in the Results tab with every
+- **Reopen it.** *Open results* (or double-click) shows the run on the Results page with every
   plot, exactly as when it finished. *Use this setup* loads its ion, target and settings
-  into the editor, ready to change and run again. For a batch, *Load into Batch tab* does the
+  into the setup bar, ready to change and run again. For a batch, *Load into Batch* does the
   same with the batch's parameters.
 - **Compare runs.** Select two or more (Ctrl-click or Shift-click). The chart overlays their
   ion distributions, vacancies, ionisation or phonons. The table lists **every setting that

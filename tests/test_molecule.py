@@ -138,3 +138,21 @@ def test_new_sweep_keeps_auto_thickness():
     for target in ("C:auto:3.515", "C::3.515"):
         r = CliRunner().invoke(main, ["new", "-i", "N2,C2N3", "-e", "5,10", "-t", target])
         assert r.exit_code == 0 and 'thickness = "auto"' in r.output, r.output
+
+
+def test_deuterium_and_tritium():
+    from strata import elements as E
+    from strata.gui.editor import parse_composition
+
+    assert E.parse_species("D")[1] == pytest.approx(2.0141, abs=1e-4)
+    assert E.parse_species("T")[1] == pytest.approx(3.0160, abs=1e-4) and E.parse_species("3H")[1] > 3
+    assert [(f.species, f.count) for f in M.parse_molecule("D2")] == [("2H", 2)]
+    assert [(f.species, f.count) for f in M.parse_molecule("CD4")] == [("C", 1), ("2H", 4)]
+    assert M.parse_molecule("D") is None and M.parse_molecule("Si-28") is None
+    job = strata.Job(ion=strata.Ion(species="D", energy_keV=10),
+                     target=[strata.Layer(name="TiD2", thickness="auto", density=3.9,
+                                          elements=[strata.Element(element="Ti"), strata.Element(element="D", fraction=2)])])
+    assert job.title == "D 10 keV -> TiD2" and job.ion.resolved()["mass"] == pytest.approx(2.0141, abs=1e-4)
+    assert job.target[0].elements[1].resolved()["mass"] == pytest.approx(2.0141, abs=1e-4)
+    assert parse_composition("TiD2") == [("Ti", 1.0), ("H-2", 2.0)]
+    assert strata.Job(ion=strata.Ion(species="Si-28", energy_keV=1), target=job.target).title.startswith("28Si 1 keV")

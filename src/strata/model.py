@@ -57,7 +57,7 @@ class Element(_Base):
 
     def resolved(self) -> dict:
         el, iso_mass = _el.parse_species(self.element)
-        is_isotope = bool(re.search(r"\d", self.element))
+        is_isotope = bool(re.search(r"\d", self.element)) or self.element.strip() in _el.HYDROGEN_ALIASES
         mass = self.mass if self.mass else (iso_mass if is_isotope else el.natural_mass)
         return {
             "Z": el.Z,
@@ -147,6 +147,16 @@ class Ion(_Base):
         from . import molecule as _mol
 
         return _mol.fragments(self.species, self.energy_keV) if self.is_molecule else []
+
+    @property
+    def label(self) -> str:
+        """How titles and folder names show the ion: 'B', '10B', '28Si', 'D', 'N2'."""
+        s = self.species.strip()
+        if self.is_molecule or s in _el.HYDROGEN_ALIASES:
+            return s
+        el, _ = _el.parse_species(s)
+        m = re.search(r"\d+", s)
+        return f"{m.group()}{el.symbol}" if m else el.symbol
 
     def resolved(self) -> dict:
         if self.is_molecule:
@@ -273,9 +283,8 @@ class Job(_Base):
     @model_validator(mode="after")
     def _title(self):
         if not self.title:
-            ion = self.ion.resolved()
             names = " / ".join(L.name for L in self.target)
-            self.title = f"{ion['symbol']} {self.ion.energy_keV:g} keV -> {names}"
+            self.title = f"{self.ion.label} {self.ion.energy_keV:g} keV -> {names}"
         return self
 
     @property

@@ -44,13 +44,14 @@ strata shortcut      # once: adds STRATA to the Start menu, to search for and pi
 strata-gui
 ```
 
-Set up the ion and target layers (with a list of common materials), watch the results build up
-as the ions run, explore depth profiles and ion positions, run batches and plot stopping powers.
-Every run is filed in a [library](docs/library.md) by project and experiment, with notes, tags,
-search, and side-by-side comparison of what differs between runs. See the
-[desktop app guide](docs/gui.md).
+It opens in about half a second, like a calculator: pick the ion and the target from a periodic
+table (or type them, molecules included), and an estimate of the range updates as you type.
+Press Run for the full calculation, then explore depth profiles and ion positions, run batches
+and plot stopping powers. Every run is filed in a [library](docs/library.md) by project and
+experiment, with notes, tags, search, and side-by-side comparison of what differs between runs.
+See the [desktop app guide](docs/gui.md).
 
-![The STRATA desktop app](docs/images/gui-summary.png)
+![The STRATA desktop app](docs/images/gui-estimate.png)
 
 ## What is here
 
