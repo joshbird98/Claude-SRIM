@@ -178,6 +178,7 @@ class ResultsView(QWidget):
         self.pos_view.addItems(["Side view (depth and lateral position)", "View from the beam (lateral positions)"])
         self.pos_view.currentIndexChanged.connect(self.refresh_positions)
         self.pos_note = QLabel("", objectName="Muted")
+        self.pos_note.setTextFormat(Qt.TextFormat.RichText)
         self.pos_plot = pg.PlotWidget(axisItems={"left": SciAxis("left"), "bottom": SciAxis("bottom")})
         self.pos_plot.getPlotItem().hideButtons()
         self.pos_scatter = pg.ScatterPlotItem(size=3, pen=None)
@@ -253,7 +254,9 @@ class ResultsView(QWidget):
         rate = done / elapsed if elapsed > 0 else 0
         eta = (total - done) / rate if rate > 0 else None
         self.heading.setText(res.job.title)
-        self.subheading.setText(f"Running: {done:,} of {total:,} ions ({100 * done / max(total, 1):.0f}%)"
+        frag = getattr(self, "live_fragment", None)
+        what = f"atom {frag[0] + 1} of {frag[1]} ({frag[2]}) of the molecule: " if frag else ""
+        self.subheading.setText(f"Running {what}{done:,} of {total:,} ions ({100 * done / max(total, 1):.0f}%)"
                                 + (f", about {_dur(eta)} left" if eta is not None else ""))
         tiles = [
             {"label": "Projected range", "value": _len(rp["mean"]), "note": f"± {_len(rp['sem'])} so far"},
@@ -291,6 +294,9 @@ class ResultsView(QWidget):
         else:
             self.warnings.hide()
         self._fill_stats(res)
+        mol = getattr(res, "is_molecular", False)
+        self.energy.setHorizontalHeaderLabels(["Where the molecule's energy went" if mol else "Where the ion's energy went",
+                                               "% of E₀", ""])
         self._fill_energy(data["partition"])
         self.refresh_profiles()
         self._refresh_mini()
@@ -315,6 +321,8 @@ class ResultsView(QWidget):
             if self.fluence and mode != "ions-only":
                 views.append(("dpa", "Displacements per atom (dpa)"))
             views.append(("energy", "Energy loss (ionisation and phonons)"))
+            if getattr(res, "is_molecular", False) and res.sibling_stats():
+                views.append(("siblings", "Distances between atoms of one molecule"))
         cur = self.view.currentData()
         keys = [self.view.itemData(i) for i in range(self.view.count())]
         if keys != [k for k, _ in views]:
@@ -343,6 +351,8 @@ class ResultsView(QWidget):
 
     def _x_extent(self, res):
         """Depth range worth showing: where the ions and damage are (the target may be much thicker)."""
+        if getattr(res, "is_molecular", False):
+            return max(self._x_extent(p) for p in res.parts)
         t = res.data.tally
         rows = [K.T_ION_STOP, K.T_VAC_ION, K.T_VAC_REC, K.T_IONIZ_ION]
         nz = np.zeros(t.shape[1], bool)
@@ -368,6 +378,22 @@ class ResultsView(QWidget):
 
         mode = res.job.simulation.mode
         fl = self.fluence
+        mol = getattr(res, "is_molecular", False)
+        per = "molecule" if mol else "ion"
+        if mol and view == "ions":
+            for k, fr in enumerate(res.fragments):
+                add(fr.species + (f" (×{fr.count})" if fr.count > 1 else ""), res.profile(f"ions_{fr.species}"),
+                    fl or 1.0)
+            if fl:
+                return out, "Concentration (atoms/cm³)", "Implanted atoms", f"at {sci(fl)} molecules/cm²"
+            return out, "(atoms/cm³) / (molecules/cm²)", "Implanted atoms", "per molecule; multiply by the fluence"
+        if view == "siblings":
+            h = res.sibling_histogram()
+            keys = [k for k in h if k != "r_nm"]
+            for i, k in enumerate(keys):
+                out.append({"name": k, "x": h["r_nm"], "y": h[k], "err": None, "color": cat(i)})
+            sub = (f"{keys[0]} pairs; " if len(keys) == 1 else "") + "both atoms stopped in the target"
+            return out, "Fraction of pairs per nm", "Distance between atoms of the same molecule", sub
         if view == "ions":
             p = res.profile("ions")
             if fl:
@@ -393,17 +419,18 @@ class ResultsView(QWidget):
                 if len(res.atoms) > 1:
                     out.append({"name": "All vacancies", "x": depth, "y": tot * f, "err": None, "color": cat(len(out))})
                 sub = "from the full collision cascades"
-            return out, f"Vacancies / ({u} · ion)", "Vacancies", sub
+            return out, f"Vacancies / ({u} · {per})", "Vacancies", sub
         if view == "repl":
             for k in range(len(res.atoms)):
                 lab = res.atom_label(k)
                 add(f"{atom_name(res, k)} replacements", res.profile(f"replacements_{lab}"), f)
-            return out, f"Replacements / ({u} · ion)", "Replacement collisions", "a moving atom takes the place of a like atom"
+            return out, f"Replacements / ({u} · {per})", "Replacement collisions", "a moving atom takes the place of a like atom"
         if view == "recoils":
             for k in range(len(res.atoms)):
                 lab = res.atom_label(k)
                 add(f"{atom_name(res, k)} at rest", res.profile(f"recoils_at_rest_{lab}"))
-            return out, "(atoms/cm³) / (atoms/cm²)", "Recoils at rest", "displaced target atoms where they stop (interstitials)"
+            return (out, f"(atoms/cm³) / ({per}s/cm²)", "Recoils at rest",
+                    "displaced target atoms where they stop (interstitials)")
         if view == "dpa":
             from ..output.tables import dpa_profile
 
@@ -414,7 +441,7 @@ class ResultsView(QWidget):
             add("Ionisation by recoils", res.profile("ionization_by_recoils"), f)
             add("Phonons from the ion", res.profile("phonons_by_ions"), f)
             add("Phonons from recoils", res.profile("phonons_by_recoils"), f)
-            return out, f"Energy loss, eV / ({u} · ion)", "Energy loss", "electronic (ionisation) and nuclear (phonons)"
+            return out, f"Energy loss, eV / ({u} · {per})", "Energy loss", "electronic (ionisation) and nuclear (phonons)"
         return out, "", "", ""
 
     def refresh_profiles(self, *_, keep_view=False):
@@ -424,6 +451,10 @@ class ResultsView(QWidget):
         view = self.view.currentData() or "ions"
         series, ylab, title, sub = self.series_for(res, view)
         f = UNITS[self._unit]
+        if view == "siblings":
+            self.chart.set_data(series, "Distance (nm)", ylab, title, sub, logy=self.logy.isChecked(),
+                                keep_view=keep_view)
+            return
         self.chart.set_data(series, f"Depth ({self._unit})", ylab, title, sub, logy=self.logy.isChecked(),
                             vlines=self._layer_lines(res, f), x_range=(0, self._x_extent(res) / f),
                             keep_view=keep_view)
@@ -450,16 +481,28 @@ class ResultsView(QWidget):
             return
         f = UNITS[self._unit]
         xyz = res.final_xyz[res.stopped_mask]
+        mol = getattr(res, "is_molecular", False)
+        kind = res.fragment_of[res.stopped_mask] if mol else np.zeros(len(xyz), int)
         n = len(xyz)
         cap = 20000
+        what = "atoms" if mol else "ions"
         if n > cap:
             idx = np.random.default_rng(0).choice(n, cap, replace=False)
-            xyz = xyz[idx]
-            self.pos_note.setText(f"{cap:,} of {n:,} stopped ions shown")
+            xyz, kind = xyz[idx], kind[idx]
+            self.pos_note.setText(f"{cap:,} of {n:,} stopped {what} shown")
         else:
-            self.pos_note.setText(f"{n:,} stopped ions")
-        col = QColor(self.theme.cat[0])
-        col.setAlpha(110 if n > 3000 else 170)
+            self.pos_note.setText(f"{n:,} stopped {what}")
+        alpha = 110 if n > 3000 else 170
+        cols = []
+        for k in range(int(kind.max()) + 1 if len(kind) else 1):
+            c = QColor(self.theme.cat_color(k))
+            c.setAlpha(alpha)
+            cols.append(c)
+        col = cols[0]
+        if mol:
+            legend = "&nbsp;&nbsp;".join(f'<span style="color:{self.theme.cat_color(k)}">■</span> {fr.species}'
+                                         for k, fr in enumerate(res.fragments))
+            self.pos_note.setText(f"{self.pos_note.text()}&nbsp;&nbsp;&nbsp;{legend}")
         u = self._unit
         side = self.pos_view.currentIndex() == 0
         if side:
@@ -476,7 +519,11 @@ class ResultsView(QWidget):
             pi.setLabel("bottom", f"Lateral position y ({u})", color=self.theme.text2)
             pi.setLabel("left", f"Lateral position z ({u})", color=self.theme.text2)
             pi.setAspectLocked(True)
-        self.pos_scatter.setData(x, y, brush=pg.mkBrush(col), size=3 if n > 3000 else 4, pen=None)
+        if mol:
+            brushes = [pg.mkBrush(cols[k]) for k in range(len(cols))]
+            self.pos_scatter.setData(x, y, brush=[brushes[k] for k in kind], size=3 if n > 3000 else 4, pen=None)
+        else:
+            self.pos_scatter.setData(x, y, brush=pg.mkBrush(col), size=3 if n > 3000 else 4, pen=None)
         pi.enableAutoRange()
 
     def _pos_moved(self, pos):
@@ -493,6 +540,8 @@ class ResultsView(QWidget):
 
     # ------------------------------------------------------------------ tables
     def _fill_stats(self, res):
+        if getattr(res, "is_molecular", False):
+            return self._fill_molecule_stats(res)
         s = res.summary()
         rs = res.range_stats
         dmg = s["damage"]
@@ -534,6 +583,42 @@ class ResultsView(QWidget):
             it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.stats.setItem(i, 1, it)
         _ = rs
+
+    def _fill_molecule_stats(self, res):
+        from ..molecule import describe
+
+        s = res.summary()
+        dmg = s["damage"]
+        rows = [("Molecule", describe(res.job.ion.species, res.job.ion.energy_keV)),
+                ("Molecules", f"{res.n_molecules:,}")]
+        for f in s["fragments"]:
+            sp = f["species"]
+            rows += [(f"{sp}: projected range", _len(f["projected_range_A"]) + f"  (± {_len(f['projected_range_sem_A'])})"),
+                     (f"{sp}: range straggling", _len(f["straggling_A"])),
+                     (f"{sp}: lateral straggling", _len(f["lateral_straggling_A"])),
+                     (f"{sp}: backscattered", f"{f['fractions']['backscattered']:.3%}")]
+        if res.job.simulation.mode != "ions-only":
+            rows.append(("Vacancies per molecule", f"{dmg['vacancies_per_ion']:,.5g}"))
+        if res.job.simulation.mode in ("full", "monolayer"):
+            rows.append(("Sputtering yield (atoms/molecule)", f"{s['sputtering']['total_yield']:.4g}"))
+        for k, v in s["sibling_pairs"].items():
+            w = v["fraction_within_nm"]
+            rows.append((f"{k} distance, same molecule", f"median {v['median_nm']:.3g} nm (10–90 %: "
+                                                       f"{v['p10_nm']:.3g}–{v['p90_nm']:.3g} nm)"))
+            rows.append((f"  {k} within 5 / 10 / 20 nm", f"{w['5']:.0%} / {w['10']:.0%} / {w['20']:.0%}"))
+        if self.fluence and res.n_molecules and any(f.count > 1 for f in res.fragments):
+            sp = next(f.species for f in res.fragments if f.count > 1)
+            nb = res.neighbours(self.fluence, species=sp)
+            rows.append((f"{sp} with another {sp} within 10 nm", f"{nb['within_nm']['10']:.1%} at {sci(self.fluence)} "
+                                                                 f"molecules/cm²"))
+            rows.append(("  if the same dose came as single atoms", f"{nb['within_nm_as_single_atoms']['10']:.1%}"))
+        rows.append(("Run time", f"{res.elapsed_s:,.1f} s on {res.threads} threads"))
+        self.stats.setRowCount(len(rows))
+        for i, (a, b) in enumerate(rows):
+            self.stats.setItem(i, 0, QTableWidgetItem(a))
+            it = QTableWidgetItem(b)
+            it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.stats.setItem(i, 1, it)
 
     def _fill_energy(self, partition):
         self.energy.setRowCount(len(partition))

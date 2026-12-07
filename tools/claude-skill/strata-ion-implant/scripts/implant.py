@@ -7,8 +7,8 @@
   implant.py sweep    ION E1,E2,.. TARGET  range, straggling and damage against energy
   implant.py stopping ION TARGET E1,E2,..  electronic and nuclear stopping powers
 
-ION      symbol, name or isotope: B, boron, Si-28, 28Si
-ENERGY   keV per atom (molecular ions: split the energy by mass first)
+ION      symbol, name or isotope (B, boron, Si-28, 28Si), or a molecule (N2, 15N2, 13CO2, BF2, C2N3)
+ENERGY   keV; for a molecule, the whole molecule's energy (its atoms share it by mass)
 DEPTH    with a unit: 30nm, 0.2um, 500A
 TARGET   layers from the surface, separated by '/', each FORMULA_OR_MATERIAL[:THICKNESS][:DENSITY]
          e.g.  Si   sapphire   diamond   "SiO2:20nm/Si"   "Al2O3:50nm:3.95/Si"   "28Si"
@@ -16,6 +16,7 @@ TARGET   layers from the surface, separated by '/', each FORMULA_OR_MATERIAL[:TH
 
 Options: --ions N  --angle DEG  --mode quick|full|monolayer|ions-only  --fluence IONS_PER_CM2
          --seed N  --save DIR (report.html, profiles.csv, summary.json)  --json
+         energy: --peak, and --species X to aim one kind of atom of a molecule (default: the first)
 """
 
 from __future__ import annotations
@@ -109,11 +110,25 @@ def parse_target(spec: str):
     return layers
 
 
+def is_molecule(ion: str) -> bool:
+    try:
+        from strata.molecule import is_molecule as check
+    except ImportError:  # STRATA older than 0.3 has no molecular ions
+        return False
+    return check(ion)
+
+
 def make_job(ion, energy, target, a):
     import strata
 
-    return strata.Job(ion=strata.Ion(species=ion, energy_keV=energy, angle_deg=a.angle),
-                      target=parse_target(target),
+    try:
+        species = strata.Ion(species=ion, energy_keV=energy, angle_deg=a.angle)
+    except Exception as exc:
+        hint = ""
+        if re.fullmatch(r"(\d*[A-Z][a-z]?\d*){2,}|\d*[A-Z][a-z]?[2-9]", ion.strip()) and not is_molecule("N2"):
+            hint = " (molecules need STRATA 0.3 or newer: run setup_strata.py, which installs the bundled wheel)"
+        raise SystemExit(f"cannot use the ion '{ion}': {exc}{hint}")
+    return strata.Job(ion=species, target=parse_target(target),
                       simulation=strata.Simulation(mode=a.mode, ions=a.ions, seed=a.seed))
 
 
@@ -180,6 +195,84 @@ def stats(res, fluence=None) -> dict:
     return out
 
 
+def mol_stats(res, fluence=None) -> dict:
+    """A molecular run: each kind of atom as in stats(), plus per-molecule damage and sibling distances."""
+    from strata.output.tables import dpa_profile
+
+    out = {
+        "molecule": res.job.ion.species, "molecule_mass_u": res.ion["mass"], "energy_keV": res.job.ion.energy_keV,
+        "angle_deg": res.job.ion.angle_deg,
+        "target": [{"name": la.name, "thickness_nm": la.thickness_A / 10, "density_g_cm3": la.density}
+                   for la in res.job.target],
+        "mode": res.job.simulation.mode, "molecules": res.n_molecules, "seconds": round(res.elapsed_s, 2),
+        "fragments": [],
+    }
+    for f, part in zip(res.fragments, res.parts):
+        s = stats(part, fluence * f.count if fluence else None)  # this kind of atom; concentration at the molecule fluence
+        s.update(ion=f.species, count_per_molecule=f.count, energy_keV=f.energy_keV)
+        out["fragments"].append(s)
+    if res.job.simulation.mode != "ions-only":
+        out["vacancies_per_molecule"] = res.damage()["vacancies_per_ion"]
+    if res.job.simulation.mode in ("full", "monolayer"):
+        out["sputtering_yield_per_molecule"] = res.sputtering()["total_yield"]
+    out["sibling_pairs"] = res.sibling_stats()
+    if fluence:
+        out["fluence_molecules_cm-2"] = fluence
+        if res.job.simulation.mode != "ions-only":
+            out["peak_dpa"] = float(dpa_profile(res, fluence).max())
+        multi = [f.species for f in res.fragments if f.count > 1]
+        if multi and res.n_molecules:
+            out["neighbours"] = res.neighbours(fluence, species=multi[0])
+    return out
+
+
+def mol_header(res):
+    j = res.job
+    import strata
+
+    tgt = " / ".join(f"{la.name} {L(la.thickness_A / 10)} ({la.density:g} g/cm³)" for la in j.target)
+    ang = f" at {j.ion.angle_deg:g}°" if j.ion.angle_deg else ""
+    shares = ", ".join(f"{f.count} × {f.species} at {f.energy_keV:.4g} keV" for f in res.fragments)
+    return (f"STRATA {strata.__version__} (SRIM-2013 physics, amorphous target), {j.simulation.mode} mode, "
+            f"{res.n_molecules:,} molecules, {res.elapsed_s:.1f} s\n{j.ion.species} ({res.ion['mass']:.3f} u), "
+            f"{j.ion.energy_keV:g} keV{ang} into {tgt}\nThe molecule breaks up at the surface and its atoms travel "
+            f"independently from the same point, each with its share of the energy by mass: {shares}.")
+
+
+def print_molecule(s, res):
+    print(mol_header(res))
+    for f in s["fragments"]:
+        print(f"  {f['ion']:>4} ×{f['count_per_molecule']}  {f['energy_keV']:7.4g} keV   Rp {L(f['projected_range_nm'])}   "
+              f"ΔRp {L(f['straggling_nm'])}   peak {L(f['peak_depth_nm'])}   lateral {L(f['lateral_straggling_nm'])}   "
+              f"backscattered {f['backscattered_pct']:.2f} %")
+    if "vacancies_per_molecule" in s:
+        how = "Kinchin-Pease estimate" if s["mode"] == "quick" else "full cascades"
+        print(f"  Vacancies per molecule {s['vacancies_per_molecule']:,.4g}   ({how})")
+    if "sputtering_yield_per_molecule" in s:
+        print(f"  Sputtering yield       {s['sputtering_yield_per_molecule']:.3g} atoms/molecule")
+    for k, v in s["sibling_pairs"].items():
+        w = v["fraction_within_nm"]
+        print(f"  Atoms of one molecule, {k}: median {L(v['median_nm'])} apart (10-90 %: {L(v['p10_nm'])} to "
+              f"{L(v['p90_nm'])}); within 5 / 10 / 20 nm: {w['5']:.0%} / {w['10']:.0%} / {w['20']:.0%}")
+    if "fluence_molecules_cm-2" in s:
+        fl = s["fluence_molecules_cm-2"]
+        peaks = "; ".join(f"{f['ion']} {f['peak_concentration_cm-3']:.3g} cm⁻³" for f in s["fragments"])
+        print(f"  Peak concentration at {fl:.3g} molecules/cm²: {peaks}")
+        if "peak_dpa" in s:
+            print(f"  Peak damage            {s['peak_dpa']:.3g} dpa")
+        nb = s.get("neighbours")
+        if nb:
+            print(f"  At that fluence {nb['within_nm']['10']:.1%} of {nb['species']} atoms have another {nb['species']} "
+                  f"within 10 nm ({nb['nearest_is_sibling']['10']:.1%} from the same molecule); implanted as single "
+                  f"atoms, {nb['within_nm_as_single_atoms']['10']:.1%} would")
+    else:
+        peaks = "; ".join(f"{f['ion']} {f['peak_concentration_per_fluence_cm-1'] * f['count_per_molecule']:.3g}"
+                          for f in s["fragments"])
+        print(f"  Peak concentration per molecule/cm² (cm⁻³): {peaks}   (add --fluence for absolute values)")
+    if any(f["transmitted_pct"] > 1 for f in s["fragments"]):
+        print("  ! many atoms passed through the target: make the last layer thicker (or leave out its thickness)")
+
+
 def L(nm):
     if nm is None or not math.isfinite(nm):
         return "–"
@@ -226,28 +319,32 @@ def print_range(s, res):
 
 def cmd_range(a):
     res, _ = run(make_job(a.ion, float(a.energy), a.target, a))
-    s = stats(res, a.fluence)
     save(a, res)
+    if getattr(res, "is_molecular", False):
+        s = mol_stats(res, a.fluence)
+        print(json.dumps(s, indent=2)) if a.json else print_molecule(s, res)
+        return
+    s = stats(res, a.fluence)
     print(json.dumps(s, indent=2)) if a.json else print_range(s, res)
 
 
-def cmd_energy(a):
+def find_energy(a, ion_species, target_A):
+    """Energy [keV] of a single atom whose projected range (or profile peak) is at target_A."""
     from strata.physics.stopping import csda_path_A
 
-    target_A = depth_A(a.depth)
     tol = 0.03 if a.peak else 0.01
 
     def measure(E, ions=10000 if a.peak else 4000):
         b = argparse.Namespace(**vars(a))
         b.ions, b.mode = ions, "ions-only"
-        res, _ = run(make_job(a.ion, E, a.target, b))
+        res, _ = run(make_job(ion_species, E, a.target, b))
         return (smooth_peak_depth(res) if a.peak else res.range_stats["projected"]["mean"]), res
 
     # first guess from the CSDA path length in the layer at that depth
     layers = parse_target(a.target)
     import strata
 
-    ion = strata.Ion(species=a.ion, energy_keV=1).resolved()
+    ion = strata.Ion(species=ion_species, energy_keV=1).resolved()
     x, lay = 0.0, layers[-1]
     for la in layers[:-1]:
         x += la.thickness_A
@@ -280,7 +377,37 @@ def cmd_energy(a):
             b = min(max(b, 0.3), 1.5)
             Enew = math.exp(math.log(E1) + (math.log(target_A) - math.log(r1)) / b)
         E = min(max(Enew, E / 4), E * 4)
-    E = float(f"{E:.3g}")
+    return E
+
+
+def cmd_energy(a):
+    target_A = depth_A(a.depth)
+    if is_molecule(a.ion):
+        from strata.molecule import fragments
+
+        frags = fragments(a.ion, 1.0)  # at 1 keV, each energy is that atom's share
+        want = a.species or frags[0].species
+        f = next((f for f in frags if f.species == want or f.symbol == want), None)
+        if f is None:
+            raise SystemExit(f"{a.ion} has no {want}: choose --species from {', '.join(g.species for g in frags)}")
+        E = float(f"{find_energy(a, f.species, target_A) / f.energy_keV:.3g}")
+        res, _ = run(make_job(a.ion, E, a.target, a))
+        s = mol_stats(res, a.fluence)
+        s.update(requested_depth_nm=target_A / 10, matched=("peak depth" if a.peak else "projected range") + " of "
+                 + f.species)
+        save(a, res)
+        if a.json:
+            print(json.dumps(s, indent=2))
+            return
+        k = [g.species for g in res.fragments].index(f.species)
+        got = s["fragments"][k]["peak_depth_nm" if a.peak else "projected_range_nm"]
+        note = "; a Monte Carlo peak position is only good to about ±3 %" if a.peak else ""
+        print(f"Energy of {a.ion} for a {f.species} {'profile peak' if a.peak else 'projected range'} at "
+              f"{L(target_A / 10)}: about {E:g} keV, which gives each {f.species} {E * f.energy_keV:.3g} keV "
+              f"(Rp {L(got)}{note})\n")
+        print_molecule(s, res)
+        return
+    E = float(f"{find_energy(a, a.ion, target_A):.3g}")
     res, _ = run(make_job(a.ion, E, a.target, a))
     s = stats(res, a.fluence)
     s["requested_depth_nm"] = target_A / 10
@@ -298,21 +425,29 @@ def cmd_energy(a):
 
 def cmd_mask(a):
     res, _ = run(make_job(a.ion, float(a.energy), a.target, a))
-    d = penetration(res)
+    mol = getattr(res, "is_molecular", False)
+    d = penetration(res)  # for a molecule: every atom of every molecule
     n = len(d)
-    print(header(res))
+    what = "atoms" if mol else "ions"
+    print(mol_header(res) if mol else header(res))
     for f in (0.99, 0.999, 0.9999):
         t = float(np.quantile(d, f))
         reliable = (1 - f) * n >= 10
-        note = "" if reliable else f"   (rough: needs ≥{int(10 / (1 - f)):,} ions; rerun with --ions)"
-        print(f"  Stops {100 * f:g} % of the ions: {L(t / 10)}{note}")
-    print(f"  (deepest ion of {n:,}: {L(float(np.max(d[np.isfinite(d)])) / 10)}; amorphous material, no channelling)")
+        note = "" if reliable else f"   (rough: needs ≥{round(10 / (1 - f)):,} {what}; rerun with --ions)"
+        print(f"  Stops {100 * f:g} % of the {what}: {L(t / 10)}{note}")
+    if mol:
+        deep = ", ".join(f"{f.species} {L(float(np.quantile(penetration(p), 0.999)) / 10)}"
+                         for f, p in zip(res.fragments, res.parts))
+        print(f"  99.9 % depth of each kind of atom: {deep}")
+    print(f"  (deepest of {n:,} {what}: {L(float(np.max(d[np.isfinite(d)])) / 10)}; amorphous material, no channelling)")
     if res.trans_mask.any():
         print("  ! some ions passed through: give the layer no thickness so it is sized automatically")
 
 
 def cmd_sweep(a):
     energies = [float(x) for x in a.energies.split(",") if x.strip()]
+    if is_molecule(a.ion):
+        return sweep_molecule(a, energies)
     rows = []
     for E in energies:
         res, _ = run(make_job(a.ion, E, a.target, a))
@@ -335,30 +470,84 @@ def cmd_sweep(a):
         print(line)
 
 
-def cmd_stopping(a):
+def sweep_molecule(a, energies):
+    rows = []
+    for E in energies:
+        res, _ = run(make_job(a.ion, E, a.target, a))
+        rows.append(mol_stats(res, a.fluence))
+    if a.json:
+        print(json.dumps(rows, indent=2))
+        return
+    print(mol_header(res).split("\n")[0])
+    print(f"{a.ion} into {' / '.join(t['name'] for t in rows[0]['target'])}; energies are per molecule")
+    sp = [f["ion"] for f in rows[0]["fragments"]]
+    keys = list(rows[0]["sibling_pairs"])
+    same = [k for k in keys if len(set(k.split("–"))) == 1]  # N–N, O–O: atoms of the same kind
+    pairs = (same or keys)[:3]
+    head = f"{'E (keV)':>9}" + "".join(f" {'Rp ' + x + ' (nm)':>13} {'ΔRp':>7}" for x in sp)
+    head += f" {'vac/molecule':>13}" + "".join(f" {'apart ' + k + ' (nm)':>18}" for k in pairs)
+    print(head)
+    for s in rows:
+        cells = [f" {f['projected_range_nm']:13.4g} {f['straggling_nm']:7.3g}" for f in s["fragments"]]
+        line = f"{s['energy_keV']:9.4g}" + "".join(cells)
+        line += f" {s.get('vacancies_per_molecule', 0):13.4g}"
+        line += "".join(f" {s['sibling_pairs'][k]['median_nm']:18.3g}" for k in pairs)
+        print(line)
+    if pairs:
+        print("(apart = median distance between those two atoms of one molecule, once both have stopped)")
+
+
+def stopping_rows(species, layer, E_eV):
     import strata
     from strata.physics import stopping as S
 
-    ion = strata.Ion(species=a.ion, energy_keV=1).resolved()
-    layer = parse_target(a.target)[0]
+    ion = strata.Ion(species=species, energy_keV=1).resolved()
     els = [e.resolved() for e in layer.elements]
     fr = np.array([e["fraction"] for e in els], float)
     fr /= fr.sum()
-    E = np.array([float(x) for x in a.energies.split(",")]) * 1000.0
-    se = S.bragg_xs(ion["Z"], ion["mass"], [e["Z"] for e in els], fr, E, "srim13", layer.compound_correction)
-    sn = sum(f * S.nuclear_xs(ion["Z"], ion["mass"], e["Z"], e["mass"], E) for f, e in zip(fr, els))
+    se = S.bragg_xs(ion["Z"], ion["mass"], [e["Z"] for e in els], fr, E_eV, "srim13", layer.compound_correction)
+    sn = sum(f * S.nuclear_xs(ion["Z"], ion["mass"], e["Z"], e["mass"], E_eV) for f, e in zip(fr, els))
     N = layer.density * 0.60221408 / float(np.dot(fr, [e["mass"] for e in els]))  # atoms per cubic Angstrom
     rows = [{"energy_keV": e / 1000, "Se_eV_per_1e15_atoms_cm2": float(x), "Sn_eV_per_1e15_atoms_cm2": float(y),
-             "Se_keV_um": float(x * 100 * N), "Sn_keV_um": float(y * 100 * N)} for e, x, y in zip(E, se, sn)]
-    if a.json:
-        print(json.dumps({"ion": ion["symbol"], "target": layer.name, "density": layer.density, "table": rows}, indent=2))
-        return
+             "Se_keV_um": float(x * 100 * N), "Sn_keV_um": float(y * 100 * N)} for e, x, y in zip(E_eV, se, sn)]
+    return ion, rows
+
+
+def print_stopping(ion, layer, rows, note=""):
     print(f"Stopping of {ion['symbol']} ({ion['mass']:.3f} u) in {layer.name} ({layer.density:g} g/cm³), "
-          "SRIM-2013 electronic + ZBL nuclear")
+          f"SRIM-2013 electronic + ZBL nuclear{note}")
     print(f"{'E (keV)':>10} {'Se':>9} {'Sn':>9}   eV/(1e15 at/cm²)   {'Se':>9} {'Sn':>9}   keV/µm")
     for r in rows:
         print(f"{r['energy_keV']:10.4g} {r['Se_eV_per_1e15_atoms_cm2']:9.4g} {r['Sn_eV_per_1e15_atoms_cm2']:9.4g}"
               f"{'':21}{r['Se_keV_um']:9.4g} {r['Sn_keV_um']:9.4g}")
+
+
+def cmd_stopping(a):
+    layer = parse_target(a.target)[0]
+    E = np.array([float(x) for x in a.energies.split(",")]) * 1000.0
+    if is_molecule(a.ion):  # stopping belongs to atoms: each kind at its share of the molecule's energy
+        from strata.molecule import fragments
+
+        out = []
+        for f in fragments(a.ion, 1.0):
+            ion, rows = stopping_rows(f.species, layer, E * f.energy_keV)
+            for r, e in zip(rows, E):
+                r["molecule_energy_keV"] = e / 1000
+            out.append({"ion": ion["symbol"], "count_per_molecule": f.count, "energy_share": f.energy_keV, "table": rows})
+            if not a.json:
+                print_stopping(ion, layer, rows, f"; {f.species} from {a.ion} (energies are its share)")
+                print()
+        if a.json:
+            print(json.dumps({"molecule": a.ion, "target": layer.name, "density": layer.density, "atoms": out}, indent=2))
+        else:
+            print(f"A molecule's atoms slow down independently; each table is one atom of {a.ion} at its share of "
+                  "the molecule's energy (by mass).")
+        return
+    ion, rows = stopping_rows(a.ion, layer, E)
+    if a.json:
+        print(json.dumps({"ion": ion["symbol"], "target": layer.name, "density": layer.density, "table": rows}, indent=2))
+        return
+    print_stopping(ion, layer, rows)
 
 
 def save(a, res):
@@ -388,6 +577,7 @@ def main():
     s = sub.add_parser("energy")
     s.add_argument("ion"), s.add_argument("depth"), s.add_argument("target")
     s.add_argument("--peak", action="store_true", help="match the profile peak instead of the projected range")
+    s.add_argument("--species", help="for a molecule: which kind of atom to put at DEPTH (default: the first)")
     common(s, 20000)
     s = sub.add_parser("mask")
     s.add_argument("ion"), s.add_argument("energy"), s.add_argument("target")

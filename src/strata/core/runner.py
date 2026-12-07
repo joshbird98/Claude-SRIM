@@ -77,6 +77,15 @@ class LiveTally:
         self.total = 0
         self.threads = 0
         self.t0 = 0.0
+        self.fragment = None  # (k, n, species) while the fragments of a molecule run one by one
+
+    def reset(self, fragment=None):
+        """Forget the previous run (the next fragment of a molecule is starting)."""
+        with self._lock:
+            self._tallies, self._scalars = [], []
+            self._ion_rec = self._completed = self.prep = None
+            self.done = self.total = 0
+            self.fragment = fragment
 
     def _attach(self, prep, data, completed, total, threads):
         with self._lock:

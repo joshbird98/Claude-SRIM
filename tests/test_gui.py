@@ -118,6 +118,35 @@ def test_run_from_the_window(app, tmp_path, quiet_dialogs):
     w.close()
 
 
+def test_molecule_from_the_window(app, quiet_dialogs):
+    from strata.gui.window import MainWindow
+    from strata.molecule import MolecularResults
+
+    w = MainWindow()
+    w.new_job()
+    d = w.editor.to_dict()
+    d["ion"] = {"species": "13CO2", "energy_keV": 30}
+    d["simulation"] = {"mode": "full", "ions": 200, "seed": 3}
+    d["output"].update(project="Molecules", experiment="CO2", fluence_cm2=1e12)
+    w.editor.set_dict(d)
+    app.processEvents()
+    assert "8.6" in w.editor.species_info.text() and not w.editor.mass.isEnabled()
+    w.run()
+    _wait(app, lambda: not w.worker.busy())
+    app.processEvents()
+    assert isinstance(w.last_res, MolecularResults) and w.last_res.n_molecules == 200
+    for i in range(w.results.view.count()):
+        w.results.view.setCurrentIndex(i)
+        app.processEvents()
+        assert w.results.chart.series, w.results.view.itemData(i)
+    w.results.tabs.setCurrentIndex(2)
+    app.processEvents()
+    w.open_run_folder(w.last_saved)
+    assert isinstance(w.last_res, MolecularResults) and w.last_res.n_molecules == 200
+    assert not quiet_dialogs
+    w.close()
+
+
 def test_batch_from_the_window(app, tmp_path, quiet_dialogs):
     from strata.gui.window import MainWindow
 

@@ -11,7 +11,7 @@ notes = "Checks the dose that reaches the silicon"   # optional, kept with the r
 tags = ["stack", "As"]                               # optional
 
 [ion]
-species = "As"          # symbol, name or isotope: "As", "Si-28", "28Si"
+species = "As"          # symbol, name, isotope ("Si-28", "28Si") or molecule ("N2", "13CO2")
 energy_keV = 150
 angle_deg = 7           # from the surface normal
 
@@ -51,10 +51,10 @@ Layers are listed from the surface downwards.
 
 | Key | Meaning | Default |
 |---|---|---|
-| `species` | Ion symbol, name or isotope | required |
+| `species` | Ion symbol, name or isotope, or a molecule such as `N2`, `BF2` or `13CO2` ([Molecular ions](molecules.md)) | required |
 | `energy_keV` | Kinetic energy (keV) | required |
 | `angle_deg` | Angle from the surface normal (0-89.9) | 0 |
-| `mass` | Mass (amu) | most abundant isotope (SRIM's convention) |
+| `mass` | Mass (amu); not allowed for molecules, whose atoms keep their own masses | most abundant isotope (SRIM's convention) |
 
 ### `[[target]]` (one block per layer)
 

@@ -619,7 +619,9 @@ class JobEditor(QWidget):
         self.title = QLineEdit()
         self.title.setPlaceholderText("automatic, e.g. 'B 50 keV -> Si'")
         self.species = QLineEdit("B")
-        self.species.setToolTip("Element symbol, name or isotope: B, boron, Si-28, 28Si")
+        self.species.setToolTip("Element symbol, name or isotope (B, boron, Si-28, 28Si), or a molecule (N2, 13CO2, "
+                                "BF2, CN2): the molecule splits at the surface and each atom gets its share of the "
+                                "energy by mass")
         words = [e.symbol for e in E.all_elements()] + [e.name.capitalize() for e in E.all_elements()]
         comp = QCompleter(QStringListModel(words, self), self)
         comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -788,6 +790,7 @@ class JobEditor(QWidget):
         for w in (self.mass, self.energy, self.angle):
             w.valueChanged.connect(self._emit)
         self.mass.valueChanged.connect(self._species_changed)
+        self.energy.valueChanged.connect(self._species_changed)
         self.mode.currentIndexChanged.connect(self._emit)
         self.mode.currentIndexChanged.connect(self._mode_changed)
         for w in (self.ions, self.threads, self.seed):
@@ -849,6 +852,24 @@ class JobEditor(QWidget):
 
     def _species_changed(self, *_):
         t = self.species.text().strip()
+        from .. import molecule as _mol
+
+        try:
+            mol = _mol.parse_molecule(t)
+        except KeyError as e:
+            mol = None
+            self.species_info.setObjectName("Error")
+            self.species_info.setText(f"Unknown element or isotope in the formula ({e.args[0] if e.args else ''})")
+            self.species_info.style().unpolish(self.species_info)
+            self.species_info.style().polish(self.species_info)
+            return
+        self.mass.setEnabled(mol is None)
+        if mol is not None:
+            self.species_info.setObjectName("Muted")
+            self.species_info.setText("Molecule: " + _mol.describe(t, float(self.energy.value())))
+            self.species_info.style().unpolish(self.species_info)
+            self.species_info.style().polish(self.species_info)
+            return
         try:
             el, mass = E.parse_species(t)
         except Exception:
@@ -948,7 +969,7 @@ class JobEditor(QWidget):
         ion = {"species": self.species.text().strip(), "energy_keV": float(self.energy.value())}
         if self.angle.value():
             ion["angle_deg"] = float(self.angle.value())
-        if self.mass.value() > 0:
+        if self.mass.value() > 0 and self.mass.isEnabled():
             ion["mass"] = float(self.mass.value())
         d["ion"] = ion
         d["target"] = self.layers.to_list()
@@ -1001,10 +1022,14 @@ class JobEditor(QWidget):
         for field, (kind, w) in self.adv.items():
             if kind == "optional" and not w.ok():
                 raise JobError(f"{field.replace('_', ' ')}: not a number")
+        from .. import molecule as _mol
+
+        sp = self.species.text().strip()
         try:
-            E.parse_species(self.species.text().strip())
+            if not _mol.is_molecule(sp):
+                E.parse_species(sp)
         except Exception:
-            raise JobError(f"Ion: unknown element or isotope '{self.species.text().strip()}'")
+            raise JobError(f"Ion: unknown element, isotope or molecule '{sp}'")
         try:
             return Job.model_validate(copy.deepcopy(self.to_dict()))
         except Exception as e:  # pydantic.ValidationError or ValueError

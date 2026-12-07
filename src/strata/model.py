@@ -114,12 +114,45 @@ class Layer(_Base):
 
 
 class Ion(_Base):
-    species: str = Field(description="Ion: symbol, name or isotope, e.g. 'B', 'Si-28', '28Si'")
-    energy_keV: float = Field(gt=0, description="Kinetic energy [keV]")
+    species: str = Field(description="Ion: symbol, name, isotope or molecule, e.g. 'B', 'Si-28', '28Si', 'N2', "
+                                     "'13CO2', 'BF2'. A molecule splits into its atoms at the surface, each with "
+                                     "its share of the energy by mass")
+    energy_keV: float = Field(gt=0, description="Kinetic energy [keV]; for a molecule, of the whole molecule")
     angle_deg: float = Field(0.0, ge=0, lt=90, description="Angle of incidence from the surface normal")
-    mass: Optional[float] = Field(None, gt=0, description="Mass [amu]; default: most abundant isotope")
+    mass: Optional[float] = Field(None, gt=0, description="Mass [amu]; default: most abundant isotope "
+                                                           "(not used for molecules)")
+
+    @model_validator(mode="after")
+    def _check_species(self):
+        from . import molecule as _mol
+
+        try:
+            mol = _mol.parse_molecule(self.species)
+            if mol is None:
+                _el.parse_species(self.species)
+        except KeyError as e:
+            raise ValueError(f"unknown ion '{self.species}': {e.args[0] if e.args else e}")
+        if mol is not None and self.mass is not None:
+            raise ValueError("a molecular ion's mass comes from its atoms; leave 'mass' out")
+        return self
+
+    @property
+    def is_molecule(self) -> bool:
+        from . import molecule as _mol
+
+        return _mol.is_molecule(self.species)
+
+    def fragments(self) -> list:
+        """The atoms of a molecular ion with their energies (empty for a single atom)."""
+        from . import molecule as _mol
+
+        return _mol.fragments(self.species, self.energy_keV) if self.is_molecule else []
 
     def resolved(self) -> dict:
+        if self.is_molecule:
+            from . import molecule as _mol
+
+            return {"Z": 0, "symbol": self.species.strip(), "mass": _mol.molecular_mass(self.species), "molecule": True}
         el, mass = _el.parse_species(self.species)
         return {"Z": el.Z, "symbol": el.symbol, "mass": self.mass or mass}
 
@@ -224,10 +257,14 @@ class Job(_Base):
                 raise ValueError("only the last layer can have thickness 'auto'")
             from .physics.stopping import csda_path_A
 
-            ion = self.ion.resolved()
             els = [e.resolved() for e in layer.elements]
-            path = csda_path_A(ion["Z"], ion["mass"], self.ion.energy_keV, [e["Z"] for e in els],
-                               [e["mass"] for e in els], [e["fraction"] for e in els], layer.density)
+            z2, m2, fr = [e["Z"] for e in els], [e["mass"] for e in els], [e["fraction"] for e in els]
+            if self.ion.is_molecule:  # deep enough for the most penetrating atom of the molecule
+                path = max(csda_path_A(f.Z, f.mass, f.energy_keV, z2, m2, fr, layer.density)
+                           for f in self.ion.fragments())
+            else:
+                ion = self.ion.resolved()
+                path = csda_path_A(ion["Z"], ion["mass"], self.ion.energy_keV, z2, m2, fr, layer.density)
             before = sum(L.thickness_A for L in self.target[:-1])
             t_A = max(3.0 * path - before, 0.5 * path, 50.0)  # range tails can reach well past 2x
             layer.thickness = f"{t_A / 10.0:.4g} nm"

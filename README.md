@@ -19,7 +19,12 @@ strata run b50.toml --fluence 1e15           # run on all cores
 strata run TRIM.IN                           # or run an existing SRIM input
 strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml
 strata batch sweep.toml                      # 8 runs, one combined report
+strata run -h                                # every option
 ```
+
+Molecular ions work like any other: `strata new -i 13CO2 -e 30 -t Si` follows every atom of the
+molecule and reports per-species ranges, damage per molecule and how far apart the atoms of one
+molecule end up (see [Molecular ions](docs/molecules.md)).
 
 On a computer without access to this repository, install from the wheel file instead; see
 [Installing on another computer](docs/installing.md).

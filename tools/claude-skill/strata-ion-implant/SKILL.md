@@ -1,6 +1,6 @@
 ---
 name: strata-ion-implant
-description: Calculate ion implantation with STRATA, the user's multi-core reimplementation of SRIM/TRIM physics. It gives projected range and straggling, implant depth profiles and peak concentration at a fluence, the energy for a target depth, the mask or layer thickness that stops a beam, vacancies/dpa, sputtering and stopping powers (dE/dx). Use it whenever a question needs an ion range, implant depth, dopant profile, SRIM- or TRIM-style number, radiation-damage estimate or stopping power, even if SRIM or STRATA is not named, instead of estimating from memory or tables.
+description: Calculate ion implantation with STRATA, the user's multi-core reimplementation of SRIM/TRIM physics. It gives projected range and straggling, implant depth profiles and peak concentration at a fluence, the energy for a target depth, the mask or layer thickness that stops a beam, vacancies/dpa, sputtering and stopping powers (dE/dx), for single ions and molecular ions (N2, 13CO2, BF2, CN), including how far apart the atoms of one molecule land. Use it whenever a question needs an ion range, implant depth, dopant profile, SRIM- or TRIM-style number, radiation-damage estimate or stopping power, even if SRIM or STRATA is not named, instead of estimating from memory or tables.
 ---
 
 # STRATA: ion implantation calculations
@@ -41,15 +41,18 @@ $H energy Si-28 100nm Si --peak               # ...or whose profile peak is at 1
 $H mask B 100 PMMA                            # resist thickness that stops 99/99.9/99.99 %
 $H sweep B 10,20,50,100 Si --fluence 1e15     # table against energy
 $H stopping He Au 500,2000                    # Se and Sn at these energies (keV)
+$H range N2 10 diamond --fluence 1e10         # a molecule: per-atom ranges, sibling distances
+$H energy C2N3 8nm diamond --species N        # molecule energy that puts its N at 8 nm
 ```
 
-- **Ion**: a symbol, name or isotope (`B`, `boron`, `Si-28`, `28Si`). Without a mass number
-  the most abundant isotope is used, as SRIM does.
-- **Energy**: keV *per atom*. For a molecular ion, give each atom its share by mass:
-  E_atom = E_molecule × m_atom / m_molecule. For example, 49 keV BF₂ puts B in at about
-  11 keV. Simulate the other fragments separately if they matter. The charge state does not
-  affect the range, so a negative-ion beam behaves like a positive one at the same energy per
-  atom.
+- **Ion**: a symbol, name or isotope (`B`, `boron`, `Si-28`, `28Si`), or a molecule
+  (`N2`, `15N2`, `13CO2`, `BF2`, `CN`, `C2N3`). Without a mass number the most abundant
+  isotope is used, as SRIM does. Formulas are case-sensitive; a number in front is a mass
+  number and a number after is a count. `B11` and `Si28` are isotopes, not molecules.
+- **Energy**: keV. For a molecule, give the whole molecule's energy (charge state × voltage);
+  STRATA shares it between the atoms by mass, so 49 keV BF₂ puts B in at about 11 keV and
+  each F at 19 keV. The charge state does not affect the range, so a negative-ion beam
+  behaves like a positive one at the same energy.
 - **Target**: layers from the surface, separated by `/`, each written
   `FORMULA_OR_MATERIAL[:THICKNESS][:DENSITY]`. Materials known by name include `sapphire`,
   `diamond`, `quartz`, `oxide`, `nitride`, `PMMA` and `kapton` (full list in
@@ -69,6 +72,18 @@ shallow implants.
 **Ion counts.** 20,000 ions puts the projected range within about 0.3%, which is plenty for
 depths. Tails and percentiles need more: the 99.99% depth needs at least 100,000 ions, and
 the helper flags this.
+
+**Molecules.** The molecule breaks up at the surface and its atoms travel independently from
+the same impact point, each with its share of the energy. The helper prints each kind of
+atom's range, damage per molecule, and the distance between atoms of the same molecule once
+they stop (median, 10-90 % range, fraction within 5/10/20 nm). With `--fluence` (molecules per
+cm²) it also says how many atoms have a neighbour of the same kind within 10 nm, and how many
+would if the same dose arrived as single atoms: this is the number that matters for coupled
+defects, such as pairs of NV centres from N₂ in diamond. Sibling distances come out close to
+what two independent atoms from one point would give, so they are set by the straggling and
+shrink with energy. Overlapping cascades add up linearly here, as in SRIM, so heavy molecules
+(P₂, As₂ ...) can do more damage per atom in reality than reported. Molecules need STRATA 0.3
+or newer, which the bundled wheel is.
 
 ## 3. Physics points that change the answer
 

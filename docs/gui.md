@@ -54,6 +54,11 @@ names.
 it confirms what STRATA understood and which mass it will use. Leave *Mass* at *default* for
 the most abundant isotope (or the isotope you named).
 
+A molecule works too: `N2`, `15N2`, `13CO2`, `BF2`, `C2N3`. The line under the box then shows
+each atom's share of the energy (*"Molecule: 13C + 2 O (44.99 u): 13C 8.67 keV, O 10.66 keV
+each"*), and *Mass* is greyed out because every atom keeps its own. See
+[Molecular ions](molecules.md) for how molecules are simulated.
+
 **Target.** Layers are listed from the surface down. Click a cell to edit it:
 
 - *Thickness* takes units (`200 nm`, `1.5 um`, `5000 A`). The last layer can be `auto`, which
@@ -100,6 +105,14 @@ When the run finishes:
   **Open results folder** the folder with all the files.
 
 ![Vacancy profiles of the same run, per element and in total](images/gui-profiles.png)
+
+For a molecule the Summary shows the range of each kind of atom, damage per molecule and the
+typical distance between atoms of the same molecule, and with a fluence set, how many atoms
+have a neighbour of the same kind within 10 nm (and how many would if the same dose arrived as
+single atoms). *Depth profiles* gains a profile for each kind of atom and a
+*Distances between atoms of one molecule* view, and *Ion positions* colours the atoms by kind.
+
+![N2 at 10 keV into diamond: per-molecule summary and sibling distances](images/gui-molecule.png)
 
 ### Working with charts
 

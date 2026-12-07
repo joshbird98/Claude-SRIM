@@ -1,4 +1,4 @@
-# STRATA reference (version 0.2)
+# STRATA reference (version 0.3)
 
 ## Contents
 1. Command line
@@ -94,6 +94,19 @@ Lengths in Angstrom: `projected_range_A`, `projected_range_sem_A`, `straggling_A
 sputtered. `strata run --json` with a fluence adds `peak_concentration_cm3`,
 `peak_concentration_depth_A` and `peak_dpa` (from Python: `strata.output.tables.summary_dict(res, fluence)`).
 Also `ions`, `elapsed_s`, `ions_per_second`, `warnings`, and the job itself.
+
+**Molecular ions** (`species = "N2"`, `"13CO2"` ...): `strata.run` returns a
+`MolecularResults`. The JSON adds `molecule` (formula, mass, and per species `count`, `mass`,
+`energy_keV`), `molecules`, `fragments` (per species: `projected_range_A`, `straggling_A`,
+`fractions`, `vacancies_per_atom` ...) and `sibling_pairs`, keyed with an en dash (`"N–N"`,
+`"13C–O"`): `pairs`, `mean_nm`, `median_nm`, `p10_nm`, `p90_nm`,
+`mean_depth_difference_nm`, `mean_lateral_nm`, `fraction_within_nm` (`"2"`, `"5"`, `"10"`,
+`"20"`). With a fluence (molecules/cm²): `peak_concentration_by_species` and `neighbours`
+(`within_nm`, `nearest_is_sibling`, `within_nm_as_single_atoms`). The single-ion keys
+describe the first species (`primary_species`); `damage` and `sputtering` are per molecule.
+In Python: `res.parts[k]` is the full single-ion result for species k, `res.sibling_stats()`,
+`res.neighbours(fluence)`, `res.profile("ions_N")`. Output folders add `pairs.csv` and
+`fragments/<species>/`.
 
 ## 5. Profile columns (profiles.csv)
 

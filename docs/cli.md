@@ -30,7 +30,10 @@ Create a job file without writing TOML by hand:
 strata new -i N -e 10 -t "C:100nm:3.515" -n 50000 -o nv.toml
 strata new -i As -e 150 -t "SiO2:50nm:2.32" -t "Si3N4:50nm:3.44" -t Si -o stack.toml
 strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml      # comma lists make a sweep file
+strata new -i N2,CN2,C2N3 -e 5,10,20 -t "C::3.515" -o molecules.toml   # molecules too
 ```
+
+The ion can be a molecule (`N2`, `13CO2`, `BF2`); see [Molecular ions](molecules.md).
 
 Without a thickness the target is made thick enough to stop the ion; in a sweep the last
 layer gets `thickness = "auto"` so it is sized for each run.
@@ -54,6 +57,9 @@ strata convert TRIM.IN -o job.toml     # SRIM input -> STRATA job
 strata convert job.toml -o TRIM.IN     # STRATA job -> SRIM input
 ```
 
+SRIM has no molecular ions, so a molecule becomes one TRIM.IN per atom type, each at its share
+of the energy (`TRIM_13C.IN` and `TRIM_O.IN` for 13CO2).
+
 ## `strata stopping`
 
 A quick stopping-power table, like SRIM's "Stopping/Range Tables":
@@ -62,6 +68,9 @@ A quick stopping-power table, like SRIM's "Stopping/Range Tables":
 strata stopping B Si --emin 1 --emax 1000
 strata stopping He SiO2 --density 2.32 --json
 ```
+
+Stopping powers belong to single atoms. Asked for a molecule, `strata stopping` says which
+atoms to look up and at what energy.
 
 ## `strata schema`
 

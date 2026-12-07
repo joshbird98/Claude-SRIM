@@ -31,6 +31,7 @@ a{color:var(--link)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:14px 0}
 .tile{margin:0}.tile .label{font-size:12px;color:var(--text-secondary)}
 .tile .value{font-size:26px;font-weight:600;margin-top:2px;white-space:nowrap}
+.tile .value.long{font-size:20px}
 .tile .note{font-size:12px;color:var(--text-secondary)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
 .chart{position:relative;margin:0} .ctitle{font-size:13px;font-weight:600;margin:2px 0 0} .csub{font-size:12px;color:var(--text-secondary);margin:0 0 4px}
@@ -149,7 +150,7 @@ function table(host, head, rows, leftCols){ const wrap=H('div','tablewrap',host)
   for(const r of rows){ const tr=H('tr','',b); r.forEach((c,i)=>{ const td=H('td',(leftCols||[0]).includes(i)?'l':'',tr);
     if(c&&typeof c==='object'&&c.href){ const a=H('a','',td,c.text); a.href=c.href; } else td.textContent=(typeof c==='number')?fmt(c):(c===null||c===undefined?'–':String(c)); }); }
   return t; }
-function tiles(host, items){ const g=H('div','tiles',host); for(const it of items){ const t=H('div','card tile',g); H('div','label',t,it.label); H('div','value',t,it.value); if(it.note) H('div','note',t,it.note); } }
+function tiles(host, items){ const g=H('div','tiles',host); for(const it of items){ const t=H('div','card tile',g); H('div','label',t,it.label); H('div',String(it.value).length>11?'value long':'value',t,it.value); if(it.note) H('div','note',t,it.note); } }
 
 // ------------------------------------------------------------ single run page
 function renderRun(){ const host=document.getElementById('content'); host.replaceChildren();
@@ -157,7 +158,9 @@ function renderRun(){ const host=document.getElementById('content'); host.replac
   for(const w of D.warnings||[]) H('div','warn card',host,w);
   H('h2','',host,'Depth profiles'); const grid=H('div','grid2',host); const todo=[];
   const P=D.profiles; const vl=(D.layers||[]).slice(1).map(L=>({x:L.from_nm,label:L.name}));
-  todo.push([H('div','card chart',grid),{title:P.conc?'Implanted concentration':'Ion distribution', sub:P.conc?('fluence '+fmt(D.fluence_cm2)+' ions/cm²'):'per unit fluence',
+  if(P.ion_series){ todo.push([H('div','card chart',grid),{title:P.conc?'Implanted concentration':'Implanted atoms', sub:P.conc?('fluence '+fmt(D.fluence_cm2)+' molecules/cm²'):'per molecule per unit fluence',
+      series:P.ion_series.map((s,i)=>({name:s.name,x:P.depth_nm,y:s.y,color:catColor(i)})), xLabel:'Depth (nm)', yLabel:P.conc?'atoms/cm³':'(atoms/cm³)/(molecules/cm²)', vlines:vl}]); }
+  else todo.push([H('div','card chart',grid),{title:P.conc?'Implanted concentration':'Ion distribution', sub:P.conc?('fluence '+fmt(D.fluence_cm2)+' ions/cm²'):'per unit fluence',
     series:[{name:'ions',x:P.depth_nm,y:P.conc||P.ions,color:catColor(0)}], xLabel:'Depth (nm)', yLabel:P.conc?'atoms/cm³':'(atoms/cm³)/(atoms/cm²)', vlines:vl}]);
   const vs=[{name:'all vacancies',x:P.depth_nm,y:P.dpa||P.vacancies,color:catColor(0)}];
   if(!P.dpa && P.vac_by_atom && Object.keys(P.vac_by_atom).length>1){ Object.entries(P.vac_by_atom).forEach(([k,v],i)=>vs.push({name:k,x:P.depth_nm,y:v,color:catColor(i+1)})); }
@@ -168,7 +171,9 @@ function renderRun(){ const host=document.getElementById('content'); host.replac
   if(P.recoils && Object.keys(P.recoils).length){ const rs=Object.entries(P.recoils).map(([k,v],i)=>({name:k,x:P.depth_nm,y:v,color:catColor(i)}));
     todo.push([H('div','card chart',grid),{title:'Recoils at rest', sub:'displaced target atoms', series:rs, xLabel:'Depth (nm)', yLabel:'(atoms/cm³)/(atoms/cm²)', vlines:vl}]); }
   for(const [h,s] of todo) lineChart(h,s);
-  H('h2','',host,'Where the energy went'); const sc=H('div','card chart',host); segBar(sc,{title:'Share of the ion energy',parts:D.partition});
+  if(D.extra&&D.extra.length){ H('h2','',host,'Atoms of the same molecule'); const g3=H('div','grid2',host);
+    for(const c of D.extra){ const e=H('div','card chart',g3); lineChart(e,Object.assign({},c,{series:c.series.map((s,i)=>Object.assign({color:catColor(i)},s))})); } }
+  H('h2','',host,'Where the energy went'); const sc=H('div','card chart',host); segBar(sc,{title:D.molecular?'Share of the molecule energy':'Share of the ion energy',parts:D.partition});
   H('h2','',host,'Target'); const tc=H('div','card',host);
   table(tc,['Layer','From (nm)','To (nm)','Density (g/cm³)','Composition (atom %)','Ed / El / Es (eV)'],D.layers.map(L=>[L.name,L.from_nm,L.to_nm,L.density,L.composition,L.energies]),[0,4,5]);
   H('h2','',host,'Simulation settings'); const st=H('div','card',host); table(st,['Setting','Value'],D.settings,[0,1]);

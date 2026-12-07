@@ -12,6 +12,8 @@ TRIM's free-flight-path transport), but:
 - has a **desktop app** with live plots, a layer editor with common materials, batch runs and
   a stopping-power calculator (see [Desktop app](gui.md));
 - has a **command line** and a **Python API** designed to be driven by scripts and AI agents;
+- simulates **molecular ions** (`N2`, `13CO2`, `BF2` ...), tracking which atoms came from the
+  same molecule (see [Molecular ions](molecules.md));
 - runs **batches** (parameter sweeps) with automatic HTML reports and Excel summaries;
 - comes with a growing **validation suite** against SRIM-2013.
 

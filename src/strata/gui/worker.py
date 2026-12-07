@@ -56,11 +56,15 @@ class RunWorker(QObject):
 
             self.status.emit("Preparing…" if runner._compiled else
                              "Starting the simulation engine (the very first run compiles it, which can take a minute)…")
-            prep = prepare(job)
-            data = runner.run_prepared(prep, progress=self._progress, stop_event=self.stop_event, live=self.live)
-            res = Results(data)
+            if job.ion.is_molecule:
+                from ..molecule import run_molecular
+
+                res = run_molecular(job, progress=self._progress, stop_event=self.stop_event, live=self.live)
+            else:
+                res = Results(runner.run_prepared(prepare(job), progress=self._progress, stop_event=self.stop_event,
+                                                  live=self.live))
             saved = None
-            if save_dir and data.n_ions > 0:
+            if save_dir and res.n_ions > 0:
                 self.status.emit("Saving files…")
                 if meta is not None:
                     from ..library import save_run
@@ -71,7 +75,7 @@ class RunWorker(QObject):
 
                     write_outputs(res, save_dir, formats, fluence)
                 saved = str(save_dir)
-            elif save_dir and data.n_ions == 0:
+            elif save_dir and res.n_ions == 0:
                 import shutil
 
                 shutil.rmtree(save_dir, ignore_errors=True)  # stopped before any ion finished

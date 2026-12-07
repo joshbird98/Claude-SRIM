@@ -140,7 +140,8 @@ def run(job, ions, threads, seed, mode, outdir, formats, fluence, project, exper
         click.echo(json.dumps(s, indent=2))
         return
     if not quiet:
-        _err(f"  done in {time.time() - t0:.1f} s ({s['ions_per_second']:,.0f} ions/s)")
+        rate = s.get("ions_per_second")
+        _err(f"  done in {time.time() - t0:.1f} s" + (f" ({rate:,.0f} ions/s)" if rate else ""))
     _print_summary(s)
     click.echo(f"\nResults written to {s['output_directory']}")
 
@@ -208,6 +209,9 @@ def _print_summary(s):
     def nm(v):
         return f"{v / 10:,.2f} nm" if v is not None else "-"
 
+    if "molecule" in s:
+        _print_molecule(s, nm)
+        return
     click.echo("")
     click.echo(f"  Projected range      {nm(s['projected_range_A'])}  (± {nm(s['projected_range_sem_A'])})")
     click.echo(f"  Straggling           {nm(s['straggling_A'])}")
@@ -225,8 +229,36 @@ def _print_summary(s):
         click.echo(f"  ! {w}")
 
 
+def _print_molecule(s, nm):
+    mol = s["molecule"]
+    click.echo("")
+    click.echo(f"  {mol['formula']} ({mol['mass']:.3f} u), {mol['energy_keV']:g} keV: {s['molecules']:,} molecules")
+    for f in s["fragments"]:
+        click.echo(f"  {f['species']:>5} x{f['count']} at {f['energy_keV']:.4g} keV   Rp {nm(f['projected_range_A'])}   "
+                   f"straggling {nm(f['straggling_A'])}   lateral {nm(f['lateral_straggling_A'])}   "
+                   f"backscattered {f['fractions']['backscattered']:.2%}")
+    click.echo(f"  Vacancies per molecule {s['damage']['vacancies_per_ion']:,.2f}")
+    if s["sputtering"]["total_yield"] > 0:
+        click.echo(f"  Sputtering yield       {s['sputtering']['total_yield']:.3f} atoms/molecule")
+    for k, v in s.get("sibling_pairs", {}).items():
+        w = v["fraction_within_nm"]
+        click.echo(f"  Siblings {k:>8}: median {v['median_nm']:.3g} nm, within 5 / 10 / 20 nm: "
+                   f"{w['5']:.0%} / {w['10']:.0%} / {w['20']:.0%}")
+    for k, v in (s.get("peak_concentration_by_species") or {}).items():
+        click.echo(f"  Peak {k:>5}             {v['atoms_cm3']:.3e} cm^-3 at {nm(v['depth_A'])}")
+    if s.get("peak_dpa"):
+        click.echo(f"  Peak dpa               {s['peak_dpa']:.3g}")
+    nb = s.get("neighbours")
+    if nb:
+        click.echo(f"  At {s['fluence_cm2']:.3g} molecules/cm2, {nb['within_nm']['10']:.1%} of {nb['species']} atoms have another "
+                   f"within 10 nm ({nb['within_nm_as_single_atoms']['10']:.1%} if they arrived as single atoms)")
+    for w in s.get("warnings", []):
+        click.echo(f"  ! {w}")
+
+
 @main.command()
-@click.option("-i", "--ion", "ion", required=True, help="Ion, e.g. B, Si-28, 28Si; a comma list makes a sweep")
+@click.option("-i", "--ion", "ion", required=True,
+              help="Ion: B, Si-28, 28Si, or a molecule (N2, 13CO2, BF2); a comma list makes a sweep")
 @click.option("-e", "--energy", "energy", required=True, help="Energy [keV]; a comma list (10,20,50) makes a sweep")
 @click.option("-a", "--angle", type=float, default=0.0, show_default=True, help="Angle from normal [deg]")
 @click.option("-t", "--target", "targets", multiple=True, required=True,
@@ -275,7 +307,8 @@ def new(ion, energy, angle, targets, thickness, mode, ions, out):
         data.pop("title", None)
         for L, spec in zip(data["target"], targets):
             parts = spec.split(":")
-            if not (len(parts) > 1 and parts[1]) and thickness is None and spec == targets[-1]:
+            given = parts[1] if len(parts) > 1 and parts[1] else thickness
+            if spec == targets[-1] and (given is None or str(given).strip().lower() == "auto"):
                 L["thickness"] = "auto"  # sized for each run of the sweep
         text = _to_toml(data) + "[sweep]\n" + "".join(f"{json.dumps(k)} = {json.dumps(v)}\n" for k, v in sweep.items())
         if out:
@@ -318,13 +351,18 @@ def _auto_thickness(ion, energy_keV, comp, density):
 def _path_A(ion, energy_keV, comp, density):
     """CSDA path length [Angstrom] of the ion in the given composition."""
     from . import elements as E
+    from .molecule import parse_molecule
     from .physics.stopping import csda_path_A
 
-    el, m1 = E.parse_species(ion)
     z2s = [E.get(k).Z for k in comp]
     m2s = [E.get(k).natural_mass for k in comp]
     if density is None:
         density = E.get(list(comp)[0]).density
+    frags = parse_molecule(ion)
+    if frags:  # a molecule: the deepest of its fragments, each with its share of the energy
+        return max(csda_path_A(f.Z, f.mass, energy_keV * f.mass / sum(g.mass * g.count for g in frags),
+                               z2s, m2s, list(comp.values()), density) for f in frags)
+    el, m1 = E.parse_species(ion)
     return csda_path_A(el.Z, m1, energy_keV, z2s, m2s, list(comp.values()), density)
 
 
@@ -486,21 +524,32 @@ def library_import(folder, project, experiment, move):
 @click.argument("src", type=click.Path(exists=True, dir_okay=False))
 @click.option("-o", "--out", "out", type=click.Path(dir_okay=False), help="Output file (.toml, .json or TRIM.IN)")
 def convert(src, out):
-    """Convert between TRIM.IN and STRATA job files (.toml/.json)."""
+    """Convert between TRIM.IN and STRATA job files (.toml/.json).
+
+    \b
+    SRIM has no molecular ions: a molecule becomes one TRIM.IN per atom type, each at its
+    share of the energy (TRIM_13C.IN and TRIM_O.IN for 13CO2).
+    """
     from .io import _to_toml, load_job, save_job
-    from .trimin import write_trim_in
+    from .trimin import write_trim_in, write_trim_in_files
 
     job = load_job(src)
     if out is None:
         if src.lower().endswith(".in"):
             click.echo(_to_toml(job.model_dump(mode="json", exclude_none=True)))
+        elif job.ion.is_molecule:
+            raise click.UsageError(f"{job.ion.species} is a molecule, which becomes one TRIM.IN per atom type: "
+                                   "give a file name with -o, e.g. -o TRIM.IN")
         else:
             click.echo(write_trim_in(job))
         return
     if out.lower().endswith(".in"):
-        write_trim_in(job, out)
-    else:
-        save_job(job, out)
+        written = write_trim_in_files(job, out)
+        _err("Wrote " + ", ".join(str(p) for p in written))
+        if job.ion.is_molecule:
+            _err(f"  ({job.ion.species} has no SRIM equivalent: each file is one atom type at its share of the energy)")
+        return
+    save_job(job, out)
     _err(f"Wrote {out}")
 
 
@@ -532,9 +581,18 @@ def stopping(ion, target, density, emin, emax, points, model, as_json):
     import numpy as np
 
     from . import elements as E
+    from .molecule import describe, is_molecule
     from .physics import stopping as S
 
-    el, m1 = E.parse_species(ion)
+    if is_molecule(ion):
+        raise click.UsageError(
+            f"{ion} is a molecule. It breaks up at the surface and each atom slows down on its own, so look up "
+            f"its atoms instead, each at its share of the beam energy (by mass). At {emin:g} keV: "
+            f"{describe(ion, emin).split(': ', 1)[-1]}.")
+    try:
+        el, m1 = E.parse_species(ion)
+    except KeyError as exc:
+        raise click.BadParameter(exc.args[0] if exc.args else str(exc), param_hint="ION")
     comp = parse_formula(target)
     z2s = [E.get(k).Z for k in comp]
     m2s = [E.get(k).natural_mass for k in comp]

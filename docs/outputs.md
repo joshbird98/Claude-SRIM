@@ -43,6 +43,12 @@ Each profile comes with a one-standard-error column, estimated from the spread b
 independent batches of ions. The projected range in the summary has its standard error too
 (`projected_range_sem_A`). SRIM does not report uncertainties.
 
+## Molecular runs
+
+A run with a molecular ion adds `pairs.csv` (each atom's final position and the distances
+between atoms of the same molecule) and a `fragments/<species>/` folder with the full outputs
+for each kind of atom; profiles are per molecule. See [Molecular ions](molecules.md#output-files).
+
 ## Batch outputs
 
 `strata batch` adds `batch_report.html`, `batch_summary.xlsx`, `batch_summary.csv` and

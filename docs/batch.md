@@ -43,7 +43,7 @@ Parameter names are paths into the job file:
 
 | Path | What it changes |
 |---|---|
-| `ion.energy_keV`, `ion.angle_deg`, `ion.species`, `ion.mass` | The ion |
+| `ion.energy_keV`, `ion.angle_deg`, `ion.species`, `ion.mass` | The ion (`ion.species` can list molecules, e.g. `["N2", "CN2", "C2N3"]`; batches with molecules gain a *Median sibling distance* metric) |
 | `target.0.thickness`, `target.1.density` | A layer (counting from 0 at the surface) |
 | `target.0.elements.1.Ed` | One element's damage energy in a layer |
 | `simulation.ions`, `simulation.mode`, `simulation.seed` | Simulation settings |

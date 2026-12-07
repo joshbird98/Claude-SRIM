@@ -31,6 +31,7 @@ nav:
   - The library: library.md
   - Job files: job-files.md
   - Command line: cli.md
+  - Molecular ions: molecules.md
   - Batch runs and reports: batch.md
   - Output files: outputs.md
   - Physics: physics.md

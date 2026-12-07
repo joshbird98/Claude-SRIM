@@ -47,6 +47,7 @@ METRICS = [
     {"key": "drp_nm", "label": "Range straggling", "unit": "nm"},
     {"key": "lat_nm", "label": "Lateral straggling", "unit": "nm"},
     {"key": "vac", "label": "Vacancies per ion", "unit": ""},
+    {"key": "sibling_nm", "label": "Median sibling distance", "unit": "nm"},
     {"key": "sputter", "label": "Sputtering yield", "unit": "atoms/ion"},
     {"key": "back_pct", "label": "Backscattered", "unit": "%"},
     {"key": "trans_pct", "label": "Transmitted", "unit": "%"},
@@ -222,10 +223,17 @@ def _metrics(res, fluence_cm2=None) -> dict:
         "peak_conc": None,
         "peak_dpa": None,
     }
+    if getattr(res, "is_molecular", False):
+        # range numbers are for the first species of the formula; damage is per molecule
+        st = res.sibling_stats()
+        if st:
+            m["sibling_nm"] = next(iter(st.values()))["median_nm"]
     if fluence_cm2:
         from .output.tables import dpa_profile
 
-        m["peak_conc"] = float((res.profile("ions").values * fluence_cm2).max())
+        ions = res.profile(f"ions_{res.fragments[0].species}") if getattr(res, "is_molecular", False) \
+            else res.profile("ions")
+        m["peak_conc"] = float((ions.values * fluence_cm2).max())
         m["peak_dpa"] = float(dpa_profile(res, fluence_cm2).max())
     for k, v in m.items():
         if isinstance(v, float) and not math.isfinite(v):
@@ -343,7 +351,8 @@ def run_batch(sources, outdir=None, ions=None, threads=None, seed=None, formats=
         met = _metrics(res, fl)
         runs.append({
             "id": rid, "title": job.title, "params": p, "label": ", ".join(f"{param_label(k)} {_fmt_val(v)}" for k, v in p.items()) or job.title,
-            "ion": job.ion.resolved()["symbol"], "energy_keV": job.ion.energy_keV, "mode": job.simulation.mode,
+            "ion": job.ion.species if job.ion.is_molecule else job.ion.resolved()["symbol"],
+            "energy_keV": job.ion.energy_keV, "mode": job.simulation.mode,
             "target": " / ".join(L.name for L in job.target),
             "metrics": met, "ions": res.n_ions, "time_s": round(res.elapsed_s, 3), "folder": f"runs/{rid}",
             "report": f"runs/{rid}/report.html" if "report" in fmts else None,

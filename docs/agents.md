@@ -33,6 +33,17 @@ s = res.summary()
 ions = res.profile("ions")             # .values, .error, .unit
 ```
 
+## Molecular ions
+
+A molecule is just another `species` (`"N2"`, `"13CO2"`, `"BF2"`). The JSON then has a
+`molecule` entry (formula, mass, and each species' count and energy), `fragments` (statistics
+per species), `sibling_pairs` (distances between atoms of the same molecule, keyed like
+`"13C–O"` with an en dash) and, with a fluence, `peak_concentration_by_species` and
+`neighbours`. The single-ion keys (`projected_range_A` and so on) describe the first species
+of the formula, named in `primary_species`, and `damage`/`sputtering` are per molecule. Check
+for the `molecule` key before reading a result as a single ion. See
+[Molecular ions](molecules.md).
+
 ## Sweeps and batches
 
 A sweep is a job file with a `[sweep]` table (`strata schema --batch` gives its schema).

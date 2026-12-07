@@ -25,6 +25,10 @@ def _clean(o):
 
 
 def summary_dict(res, fluence_cm2=None) -> dict:
+    if getattr(res, "is_molecular", False):
+        from .molecular import summary_dict as molecular_summary
+
+        return molecular_summary(res, fluence_cm2)
     s = res.summary()
     s["job"] = res.job.model_dump(mode="json", exclude_none=True)
     s["strata_version"] = __import__("strata").__version__

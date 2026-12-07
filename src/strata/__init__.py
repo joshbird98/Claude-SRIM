@@ -29,6 +29,9 @@ def run(job, progress=None, stop_event=None, live=None):
     setting ``stop_event`` (a ``threading.Event``) ends the run early with the ions
     finished so far. ``live`` (a :class:`strata.core.runner.LiveTally`) gives access to
     the partial results while the run is going, for live plots.
+
+    A molecular ion (``N2``, ``13CO2``...) returns a :class:`strata.molecule.MolecularResults`:
+    each kind of atom is simulated with its share of the energy, ``simulation.ions`` molecules.
     """
     from .core.prepare import prepare
     from .core.runner import run_prepared
@@ -37,6 +40,10 @@ def run(job, progress=None, stop_event=None, live=None):
 
     if not isinstance(job, Job):
         job = load_job(job)
+    if job.ion.is_molecule:
+        from .molecule import run_molecular
+
+        return run_molecular(job, progress=progress, stop_event=stop_event, live=live)
     prep = prepare(job)
     data = run_prepared(prep, progress=progress, stop_event=stop_event, live=live)
     return Results(data)

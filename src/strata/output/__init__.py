@@ -9,6 +9,10 @@ def write_outputs(res, outdir, formats=("srim", "csv", "json"), fluence_cm2=None
     """Write the requested formats into ``outdir``; returns the file names written."""
     from . import srim_format, tables
 
+    if getattr(res, "is_molecular", False):
+        from .molecular import write_outputs as write_molecular
+
+        return write_molecular(res, outdir, formats, fluence_cm2)
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     written = []

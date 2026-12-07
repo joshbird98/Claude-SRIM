@@ -106,8 +106,33 @@ def read_trim_in(path) -> Job:
     )
 
 
+def write_trim_in_files(job: Job, path) -> list:
+    """Write ``path``; for a molecule, one file per atom type (``TRIM_13C.IN``, ``TRIM_O.IN``).
+
+    SRIM has no molecular ions, so each atom of the molecule becomes its own TRIM run at its
+    share of the energy, with as many ions as there are atoms of it.
+    """
+    from pathlib import Path
+
+    p = Path(path)
+    if not job.ion.is_molecule:
+        write_trim_in(job, p)
+        return [p]
+    from .molecule import fragment_job
+
+    out = []
+    for k, f in enumerate(job.ion.fragments()):
+        q = p.with_name(f"{p.stem}_{f.species}{p.suffix}")
+        write_trim_in(fragment_job(job, f, k), q)
+        out.append(q)
+    return out
+
+
 def write_trim_in(job: Job, path=None, plot_type: int = 5) -> str:
     """Write a TRIM.IN file equivalent to ``job`` (returns the text)."""
+    if job.ion.is_molecule:
+        raise ValueError("SRIM's TRIM.IN cannot describe a molecular ion; write_trim_in_files() writes one "
+                         "file per atom of the molecule (energy shared by mass)")
     ion = job.ion.resolved()
     atoms = []
     for li, layer in enumerate(job.target):

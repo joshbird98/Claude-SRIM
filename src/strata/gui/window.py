@@ -546,10 +546,15 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, "Export a SRIM input file", str(self._save_base() / "TRIM.IN"),
                                               "TRIM.IN (*.IN *.in)")
         if path:
-            from ..trimin import write_trim_in
+            from ..trimin import write_trim_in_files
 
-            write_trim_in(job, path)
-            self._status(f"Wrote {path}")
+            written = write_trim_in_files(job, path)
+            if len(written) > 1:  # a molecule: one SRIM input per atom type
+                QMessageBox.information(
+                    self, "One file per atom",
+                    f"SRIM has no molecular ions, so {job.ion.species} was written as {len(written)} TRIM.IN files, "
+                    "one per atom type at its share of the energy:\n\n" + "\n".join(p.name for p in written))
+            self._status("Wrote " + ", ".join(str(p) for p in written))
 
     def _title(self):
         try:
@@ -611,6 +616,7 @@ class MainWindow(QMainWindow):
         from ..results import Results
 
         try:
+            self.results.live_fragment = live.fragment
             self.results.show_live(Results(snap), live.done, live.total, time.time() - live.t0)
         except Exception:
             pass
@@ -628,8 +634,15 @@ class MainWindow(QMainWindow):
         self.results.show_results(res, fl, where)
         s = res.summary()
         rp = s["projected_range_A"]
-        msg = (f"Done: {res.n_ions:,} ions in {res.elapsed_s:,.1f} s. Projected range {rp / 10:,.4g} nm, "
-               f"straggling {s['straggling_A'] / 10:,.4g} nm") if rp == rp else f"Done: {res.n_ions:,} ions"
+        if getattr(res, "is_molecular", False):
+            parts = ", ".join(f"{f['species']} {f['projected_range_A'] / 10:,.4g} nm" for f in s["fragments"]
+                              if f["projected_range_A"] == f["projected_range_A"])
+            msg = f"Done: {res.n_molecules:,} molecules in {res.elapsed_s:,.1f} s. Projected ranges: {parts}"
+        elif rp == rp:
+            msg = (f"Done: {res.n_ions:,} ions in {res.elapsed_s:,.1f} s. Projected range {rp / 10:,.4g} nm, "
+                   f"straggling {s['straggling_A'] / 10:,.4g} nm")
+        else:
+            msg = f"Done: {res.n_ions:,} ions"
         self._status(msg)
         if saved:
             self._log(f"Saved in {saved}")

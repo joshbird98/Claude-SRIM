@@ -134,7 +134,9 @@ def user_label(job) -> Optional[str]:
 
 
 def ion_label(job) -> str:
-    """'B', or '28Si' when an isotope was asked for."""
+    """'B', '28Si' when an isotope was asked for, or the molecule as typed ('13CO2')."""
+    if job.ion.is_molecule:
+        return job.ion.species.strip()
     sym = job.ion.resolved()["symbol"]
     m = re.search(r"\d+", job.ion.species)
     return f"{m.group()}{sym}" if m else sym
@@ -616,30 +618,66 @@ def meta_from_files(folder: Path) -> dict:
 
 
 # ----------------------------------------------------------------------------- raw data
+def _raw_arrays(res, prefix=""):
+    import numpy as np
+
+    d = res.data
+    return {f"{prefix}tally": d.tally, f"{prefix}tally_sq": d.tally_sq, f"{prefix}tally_tot_sq": d.tally_tot_sq,
+            f"{prefix}scal": d.scal, f"{prefix}scal_sq": d.scal_sq, f"{prefix}ion_rec": d.ion_rec.astype(np.float32),
+            f"{prefix}sputtered": d.sputtered.astype(np.float32), f"{prefix}n_ions": np.array(d.n_ions),
+            f"{prefix}threads": np.array(d.threads), f"{prefix}elapsed_s": np.array(d.elapsed_s),
+            f"{prefix}n_chunks": np.array(d.n_chunks)}
+
+
 def save_raw(res, path) -> None:
-    """Everything needed to rebuild the Results object later (compressed, a few MB at most)."""
+    """Everything needed to rebuild the Results object later (compressed, a few MB at most).
+
+    A molecular run keeps every fragment's data, with keys prefixed p0_, p1_...
+    """
     import numpy as np
 
     from . import __version__
 
-    d = res.data
-    np.savez_compressed(
-        path, format=np.array(FORMAT), version=np.array(__version__),
-        job_json=np.array(json.dumps(res.job.model_dump(mode="json"))),
-        tally=d.tally, tally_sq=d.tally_sq, tally_tot_sq=d.tally_tot_sq, scal=d.scal, scal_sq=d.scal_sq,
-        ion_rec=d.ion_rec.astype(np.float32), sputtered=d.sputtered.astype(np.float32),
-        n_ions=np.array(d.n_ions), threads=np.array(d.threads), elapsed_s=np.array(d.elapsed_s),
-        n_chunks=np.array(d.n_chunks))
+    arrays = {"format": np.array(FORMAT), "version": np.array(__version__),
+              "job_json": np.array(json.dumps(res.job.model_dump(mode="json")))}
+    if getattr(res, "is_molecular", False):
+        arrays["n_parts"] = np.array(len(res.parts))
+        for k, part in enumerate(res.parts):
+            arrays.update(_raw_arrays(part, f"p{k}_"))
+    else:
+        arrays.update(_raw_arrays(res))
+    np.savez_compressed(path, **arrays)
+
+
+def _rebuild(z, prefix, job):
+    from .core.prepare import prepare
+    from .core.runner import RunData
+    from .results import Results
+
+    prep = prepare(job)
+    tally = z[f"{prefix}tally"]
+    if tally.shape != (prep.n_rows, prep.arrays["nbins"]) or z[f"{prefix}scal"].shape[0] != prep.n_scalars:
+        raise ValueError("this run was saved by a different version of STRATA and cannot be reopened; "
+                         "its report and files are still in the folder")
+    data = RunData(prep, 0, int(z[f"{prefix}threads"]))
+    data.tally = tally.astype(float)
+    data.tally_sq = z[f"{prefix}tally_sq"].astype(float)
+    data.tally_tot_sq = z[f"{prefix}tally_tot_sq"].astype(float)
+    data.scal = z[f"{prefix}scal"].astype(float)
+    data.scal_sq = z[f"{prefix}scal_sq"].astype(float)
+    data.ion_rec = z[f"{prefix}ion_rec"].astype(float)
+    data.sputtered = z[f"{prefix}sputtered"].astype(float)
+    data.n_ions = int(z[f"{prefix}n_ions"])
+    data.elapsed_s = float(z[f"{prefix}elapsed_s"])
+    data.n_chunks = int(z[f"{prefix}n_chunks"])
+    return Results(data)
 
 
 def load_results(folder):
     """Rebuild the Results of a saved run (folder with results.npz, or the .npz file itself)."""
     import numpy as np
 
-    from .core.prepare import prepare
-    from .core.runner import RunData
     from .model import Job
-    from .results import Results
 
     p = Path(folder)
     f = p / RAW if p.is_dir() else p
@@ -647,23 +685,14 @@ def load_results(folder):
         raise FileNotFoundError(f"no {RAW} in '{p}': this run was saved without its raw data")
     with np.load(f, allow_pickle=False) as z:
         job = Job.model_validate(json.loads(str(z["job_json"])))
-        prep = prepare(job)
-        tally = z["tally"]
-        if tally.shape != (prep.n_rows, prep.arrays["nbins"]) or z["scal"].shape[0] != prep.n_scalars:
-            raise ValueError("this run was saved by a different version of STRATA and cannot be reopened; "
-                             "its report and files are still in the folder")
-        data = RunData(prep, 0, int(z["threads"]))
-        data.tally = tally.astype(float)
-        data.tally_sq = z["tally_sq"].astype(float)
-        data.tally_tot_sq = z["tally_tot_sq"].astype(float)
-        data.scal = z["scal"].astype(float)
-        data.scal_sq = z["scal_sq"].astype(float)
-        data.ion_rec = z["ion_rec"].astype(float)
-        data.sputtered = z["sputtered"].astype(float)
-        data.n_ions = int(z["n_ions"])
-        data.elapsed_s = float(z["elapsed_s"])
-        data.n_chunks = int(z["n_chunks"])
-    return Results(data)
+        if "n_parts" in z.files:
+            from .molecule import MolecularResults, fragment_job, fragments
+
+            frags = fragments(job.ion.species, job.ion.energy_keV)
+            n = int(z["n_parts"])
+            parts = [_rebuild(z, f"p{k}_", fragment_job(job, frags[k], k)) for k in range(n)]
+            return MolecularResults(job, frags[:n], parts)
+        return _rebuild(z, "", job)
 
 
 # ----------------------------------------------------------------------------- comparing setups

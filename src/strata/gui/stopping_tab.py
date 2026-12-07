@@ -87,9 +87,15 @@ class StoppingTab(QWidget):
             return
         try:
             ion = d["ion"]
-            el, m1 = E.parse_species(ion["species"])
-            if ion.get("mass"):
-                m1 = float(ion["mass"])
+            from .. import molecule as _mol
+
+            if _mol.is_molecule(ion["species"]):
+                f0 = _mol.parse_molecule(ion["species"])[0]
+                el, m1 = E.get(f0.symbol), f0.mass
+            else:
+                el, m1 = E.parse_species(ion["species"])
+                if ion.get("mass"):
+                    m1 = float(ion["mass"])
             L = d["target"][max(self.layer.currentIndex(), 0)]
             els = L["elements"]
             names = [e["element"] for e in els]
