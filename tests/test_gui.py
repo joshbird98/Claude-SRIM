@@ -270,3 +270,42 @@ def test_update_bar_and_restart(app, monkeypatch, quiet_dialogs):
     w.restart()
     assert spawned and spawned[0][-2:] == ["-m", "strata.gui"]
     assert not quiet_dialogs
+
+
+def test_update_deferred_until_close(app, monkeypatch, quiet_dialogs):
+    """Windows: a running strata-gui.exe cannot be replaced, so the update finishes once the app closes."""
+    from PySide6.QtWidgets import QApplication
+
+    from strata import updates
+    from strata.gui.window import MainWindow
+
+    class Busy:
+        kind = "fake"
+
+        def describe(self):
+            return "a fake source"
+
+        def check(self, interactive=False):
+            return updates.UpdateInfo("fake", "a fake source", current="0.3.0", latest="0.4.0", available=True,
+                                      key="0.4.1")
+
+        def apply(self, info, log=None):
+            raise updates.RestartNeeded(["--upgrade", "w.whl"], "strata-gui.exe is running", version="0.4.0")
+
+    monkeypatch.setattr(updates, "detect_source", lambda: Busy())
+    monkeypatch.setattr(updates, "preload_modules", lambda: None)
+    handed, spawned = [], []
+    monkeypatch.setattr(updates, "finish_after_exit", lambda r, restart=None, **k: handed.append((r, restart)))
+    monkeypatch.setattr(updates, "spawn_detached", lambda cmd: spawned.append(cmd))
+    monkeypatch.setattr(QApplication, "quit", staticmethod(lambda: None))
+    w = MainWindow()
+    w.updater.check()
+    _wait(app, lambda: not w.update_bar.isHidden())
+    w.install_update()
+    _wait(app, lambda: not w._installing)
+    assert w._pending_install is not None and "ready" in w.update_bar.text.text()
+    assert not w.update_bar.restart_btn.isHidden()
+    w.restart()
+    assert len(handed) == 1 and handed[0][0].version == "0.4.0" and handed[0][1][-2:] == ["-m", "strata.gui"]
+    assert not spawned  # the helper starts STRATA again once the update is in
+    assert not quiet_dialogs

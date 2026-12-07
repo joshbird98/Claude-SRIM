@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -241,8 +242,8 @@ def test_launchers_moved_aside_and_cleaned(tmp_path):
     d.mkdir()
     (d / "strata.exe").write_text("old cli")
     (d / "strata-gui.exe").write_text("old gui")
-    moved = U._move_launchers_aside([d])
-    assert len(moved) == 2 and not (d / "strata.exe").exists()
+    moved, stuck = U._move_launchers_aside([d])
+    assert len(moved) == 2 and not stuck and not (d / "strata.exe").exists()
     (d / "strata.exe").write_text("new cli")  # pip wrote a new one; it did not write strata-gui.exe
     U._settle_launchers(moved)
     assert (d / "strata.exe").read_text() == "new cli" and (d / "strata-gui.exe").read_text() == "old gui"
@@ -317,3 +318,100 @@ def test_cli_offers_update_after_a_command(monkeypatch):
     U._save_state(snooze={})
     cli._offer_update(bg)  # "y"
     assert fake.applied == 1
+
+
+# ----------------------------------------------------------------------------- finishing after STRATA closes
+def test_pip_install_defers_when_a_launcher_is_running(tmp_path, monkeypatch):
+    d = tmp_path / "Scripts"
+    d.mkdir()
+    (d / "strata.exe").write_text("cli")
+    (d / "strata-gui.exe").write_text("gui (running)")
+    monkeypatch.setattr(U, "_WINDOWS", True)
+    monkeypatch.setattr(U, "_script_dirs", lambda: [d])
+    real_rename = Path.rename
+
+    def rename(self, target):
+        if self.name == "strata-gui.exe":
+            raise PermissionError(32, "The process cannot access the file because it is being used by another process")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    ran = []
+    monkeypatch.setattr(U, "_run", lambda *a, **k: ran.append(a))
+    with pytest.raises(U.RestartNeeded) as e:
+        U.pip_install(["--upgrade", "x.whl"])
+    assert "strata-gui.exe" in e.value.reason and e.value.pip_args == ["--upgrade", "x.whl"]
+    assert not ran and (d / "strata.exe").read_text() == "cli"  # pip never ran; the launcher it moved is back
+    assert not list(d.glob("*.old-*"))
+
+
+def _dead_pid():
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    return p.pid
+
+
+def _run_helper(cmd, pip_cmd):
+    spec_file = Path(cmd[2])
+    spec = json.loads(spec_file.read_text())
+    spec["pip"] = pip_cmd
+    spec_file.write_text(json.dumps(spec))
+    subprocess.run([sys.executable, cmd[1], cmd[2]], check=True, timeout=120)
+    return spec
+
+
+def test_finish_after_exit(tmp_path, monkeypatch):
+    spawned = []
+    monkeypatch.setattr(U, "spawn_detached", lambda cmd: spawned.append(cmd))
+    wheel = tmp_path / "strata_ions-9.9.9-py3-none-any.whl"
+    wheel.write_bytes(b"")
+    marker = tmp_path / "restarted.txt"
+    pending = U.RestartNeeded(["--upgrade", str(wheel)], "strata.exe is running", version="9.9.9", cleanup=[str(wheel)])
+    log = U.finish_after_exit(pending, restart_cmd=[sys.executable, "-c", f"open({str(marker)!r}, 'w').write('ok')"],
+                              wait_pids=[_dead_pid()])
+    assert spawned and Path(spawned[0][1]).name == "finish_update.py"
+    assert U._state()["deferred"]["pending"] and U.take_deferred_result() is None  # still running
+    spec = _run_helper(spawned[0], [sys.executable, "-c", "print('installed')"])
+    assert spec["pip"][-1] == "print('installed')"
+    assert "Installed STRATA 9.9.9" in log.read_text()
+    assert not wheel.exists() and not Path(spawned[0][1]).parent.exists()  # cleaned up, the helper too
+    for _ in range(100):
+        if marker.exists():
+            break
+        __import__("time").sleep(0.05)
+    assert marker.read_text() == "ok"  # STRATA started again
+    assert U._state()["installed"] == "9.9.9"
+    done = U.take_deferred_result()
+    assert done["ok"] and done["version"] == "9.9.9" and U.take_deferred_result() is None
+
+    # pip fails: reported, and nothing is restarted twice
+    spawned.clear()
+    U.finish_after_exit(U.RestartNeeded(["x"], "busy", version="9.9.10"), wait_pids=[_dead_pid()])
+    _run_helper(spawned[0], [sys.executable, "-c", "import sys; sys.exit('ERROR: no such wheel')"])
+    done = U.take_deferred_result()
+    assert done and not done["ok"] and "did not finish" in log.read_text() and "no such wheel" in log.read_text()
+
+
+def test_cli_defers_on_windows(monkeypatch):
+    from click.testing import CliRunner
+
+    from strata.cli import main
+
+    class Busy(_FakeSource):
+        def apply(self, info, log=None):
+            raise U.RestartNeeded(["--upgrade", "w.whl"], "strata.exe is running, and Windows cannot replace a "
+                                  "running program", version="0.4.0")
+
+    monkeypatch.setattr(U, "detect_source", lambda: Busy())
+    handed = []
+    monkeypatch.setattr(U, "finish_after_exit", lambda r, *a, **k: handed.append(r) or Path("update.log"))
+    r = CliRunner().invoke(main, ["update", "--yes"])
+    assert r.exit_code == 0 and handed and "as soon as this command ends" in r.output
+
+
+def test_preload_modules():
+    import strata
+
+    U.preload_modules()  # must not start anything (no strata.gui.__main__ / strata.__main__)
+    assert "strata.molecule" in sys.modules and "strata.output.molecular" in sys.modules
+    assert strata.__version__

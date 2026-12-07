@@ -3,8 +3,9 @@
 STRATA checks for new versions itself and installs them with one click or one key press.
 
 - **Desktop app:** a bar appears at the top of the window when a newer STRATA is available.
-  Click **Update now**, keep working while it installs, then **Restart now**. The app reopens
-  where you left off.
+  Click **Update now** and keep working while it gets ready, then click **Restart now**: STRATA
+  closes, installs the update and opens again where you left off. If you click *Later*
+  instead, the update installs when you next close STRATA.
 - **Command line:** `strata update` says what is new and asks `Update now? [Y/n]`. Ordinary
   commands (`strata run`, `strata batch` ...) also check once a day in the background and ask
   at the end, but only when you are typing at a terminal, never in scripts or with `--json`.
@@ -20,8 +21,17 @@ What's new:
 Update now? [Y/n]:
   Moving C:\Users\lenovo\Claude-SRIM forward to origin/main...
   The version or the dependencies changed: reinstalling.
-Updated to STRATA 0.3.0. If the desktop app is open, restart it to use the new version.
+STRATA 0.3.1 will be installed as soon as this command ends (strata.exe is running, and Windows
+cannot replace a running program). It takes a few seconds; the details go to
+C:\Users\lenovo\AppData\Roaming\STRATA\update.log.
 ```
+
+On Windows, a program cannot be replaced while it is running, and `strata.exe` is running the
+very command that updates it. So the last step, reinstalling with `pip`, is handed to a small
+helper that waits until STRATA has closed (a second or so for a command, until you close the
+app), then installs and writes `update.log`. The next `strata update`, or the app's status
+bar, says whether it worked. Updates that only bring new code, without a new version
+number, finish straight away.
 
 Where the update comes from depends on how STRATA was installed.
 
@@ -142,6 +152,7 @@ the app shows as *What's new*.
 - **"The code was updated to X, but reinstalling it failed"**: the clone is already up to date;
   finish with the `pip install -e` command the message gives.
 
-On Windows, a program cannot be overwritten while it runs, so the update renames the running
-`strata.exe` and `strata-gui.exe` out of the way first. The leftovers (`strata.exe.old-...`)
-are deleted the next time STRATA starts.
+- **"The last update did not finish"** (shown by the app or by `strata update`): the helper
+  that installs updates after STRATA closes could not run `pip`. The reason is at the end of
+  `update.log`, next to the settings file. The most common one is another STRATA window still
+  open; close every copy of STRATA and run `strata update` again.

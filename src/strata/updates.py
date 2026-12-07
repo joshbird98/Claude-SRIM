@@ -15,9 +15,10 @@ Where updates come from is worked out from how STRATA was installed:
 button. Interactive commands also check in the background at most once a day; set
 ``STRATA_NO_UPDATE_CHECK=1`` or run ``strata update --auto-check off`` to stop that.
 
-On Windows, ``pip`` cannot overwrite ``strata.exe`` or ``strata-gui.exe`` while they run, but a
-running program can be renamed: the launchers are moved aside before ``pip`` runs and the
-leftovers are deleted the next time STRATA starts.
+On Windows, ``pip`` cannot replace ``strata.exe`` or ``strata-gui.exe`` while they run. When one
+of them is in use, the last step is handed to a small helper that waits until STRATA has
+closed, runs ``pip``, writes ``update.log`` next to the settings file and, for the desktop
+app, starts STRATA again.
 """
 
 from __future__ import annotations
@@ -40,11 +41,23 @@ from . import __version__
 REPO = "joshbird98/Claude-SRIM"
 DIST = "strata-ions"
 _LAUNCHERS = ("strata.exe", "strata-gui.exe")
-_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW: no console flashing up from the app
+_WINDOWS = sys.platform == "win32"
+_NO_WINDOW = 0x08000000 if _WINDOWS else 0  # CREATE_NO_WINDOW: no console flashing up from the app
 
 
 class UpdateError(RuntimeError):
     pass
+
+
+class RestartNeeded(UpdateError):
+    """pip cannot run now (Windows: a STRATA program is running); finish_after_exit() completes it."""
+
+    def __init__(self, pip_args, reason="", version="", cleanup=()):
+        super().__init__(reason or "STRATA is running, so the update can only be installed once it closes")
+        self.pip_args = list(pip_args)
+        self.reason = reason
+        self.version = version
+        self.cleanup = list(cleanup)
 
 
 def vkey(v: str) -> tuple:
@@ -254,21 +267,31 @@ def _script_dirs() -> list:
     return dirs
 
 
-def _move_launchers_aside(dirs=None) -> list:
-    """Rename strata.exe / strata-gui.exe so pip can write new ones even while they run (Windows)."""
-    moved = []
+def _launchers(dirs=None) -> list:
+    return [Path(d) / n for d in (dirs if dirs is not None else _script_dirs()) for n in _LAUNCHERS
+            if (Path(d) / n).exists()]
+
+
+def _move_launchers_aside(dirs=None):
+    """Rename strata.exe / strata-gui.exe out of pip's way. Returns (moved, stuck): stuck ones are in use."""
+    moved, stuck = [], []
     stamp = f"{os.getpid()}-{int(time.time())}"
-    for d in dirs if dirs is not None else _script_dirs():
-        for name in _LAUNCHERS:
-            p = Path(d) / name
-            if p.exists():
-                q = p.with_name(f"{name}.old-{stamp}")
-                try:
-                    p.rename(q)
-                    moved.append((p, q))
-                except OSError:
-                    pass
-    return moved
+    for p in _launchers(dirs):
+        q = p.with_name(f"{p.name}.old-{stamp}")
+        try:
+            p.rename(q)
+            moved.append((p, q))
+        except OSError as e:
+            stuck.append((p, e))
+    return moved, stuck
+
+
+def _put_back(moved) -> None:
+    for p, q in moved:
+        try:
+            q.rename(p)
+        except OSError:
+            pass
 
 
 def _settle_launchers(moved) -> None:
@@ -302,10 +325,19 @@ def cleanup_old_launchers(dirs=None) -> None:
 
 
 def pip_install(args, log: Callable = None) -> None:
+    """pip install ARGS with this Python. Raises RestartNeeded when a running STRATA program blocks it."""
     cmd = [_python(), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", *args]
+    if os.environ.get("STRATA_UPDATE_DEFER"):  # for testing the after-exit path anywhere
+        raise RestartNeeded(args, "STRATA_UPDATE_DEFER is set")
+    moved = []
+    if _WINDOWS:
+        moved, stuck = _move_launchers_aside()
+        if stuck:  # a running launcher can be neither replaced nor renamed: finish once STRATA has closed
+            _put_back(moved)
+            names = ", ".join(sorted({p.name for p, _ in stuck}))
+            raise RestartNeeded(args, f"{names} is running, and Windows cannot replace a running program")
     if log:
         log("Running: pip install " + " ".join(args))
-    moved = _move_launchers_aside() if sys.platform == "win32" else []
     try:
         r = _run(cmd, timeout=1800)
     except Exception:
@@ -435,6 +467,9 @@ class GitSource:
             log("The version or the dependencies changed: reinstalling.")
             try:
                 pip_install(["-e", f"{self.root}{_extras_suffix()}"], log)
+            except RestartNeeded as r:
+                r.version = new_version
+                raise
             except UpdateError as e:
                 raise UpdateError(f"The code was updated to {new_version}, but reinstalling it failed. Run this in "
                                   f"a terminal to finish:\n  cd \"{self.root}\"\n  python -m pip install -e "
@@ -515,13 +550,24 @@ class GitHubSource:
     def apply(self, info: UpdateInfo, log: Callable = None) -> str:
         log = log or (lambda s: None)
         name = info.detail["asset_name"]
-        with tempfile.TemporaryDirectory(prefix="strata-update-") as tmp:
-            dest = Path(tmp) / name
-            log(f"Downloading {name}...")
-            with self._request(info.detail["asset"], accept="application/octet-stream", timeout=120) as r, \
-                    open(dest, "wb") as fh:
-                shutil.copyfileobj(r, fh)
+        folder = _state_path().with_name("downloads")
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / name
+        log(f"Downloading {name}...")
+        part = dest.with_suffix(".part")
+        with self._request(info.detail["asset"], accept="application/octet-stream", timeout=120) as r, \
+                open(part, "wb") as fh:
+            shutil.copyfileobj(r, fh)
+        os.replace(part, dest)
+        try:
             pip_install(["--upgrade", f"{dest}{_extras_suffix()}"], log)
+        except RestartNeeded as rn:
+            rn.version, rn.cleanup = info.latest, [str(dest)]
+            raise
+        try:
+            dest.unlink()
+        except OSError:
+            pass
         return info.latest
 
 
@@ -563,7 +609,11 @@ class FolderSource:
         return info
 
     def apply(self, info: UpdateInfo, log: Callable = None) -> str:
-        pip_install(["--upgrade", f"{info.detail['wheel']}{_extras_suffix()}"], log)
+        try:
+            pip_install(["--upgrade", f"{info.detail['wheel']}{_extras_suffix()}"], log)
+        except RestartNeeded as r:
+            r.version = info.latest
+            raise
         return info.latest
 
 
@@ -604,6 +654,158 @@ class BackgroundCheck(threading.Thread):
             self.info = check(source=self.source)
         except Exception as e:  # never let a failed check disturb the program
             self.info = UpdateInfo("none", "", error=str(e))
+
+
+def log_path() -> Path:
+    return _state_path().with_name("update.log")
+
+
+_HELPER = r'''"""Finishes a STRATA update once STRATA has closed. Written and started by strata.updates."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+spec = json.load(open(sys.argv[1], encoding="utf-8"))
+NT = os.name == "nt"
+
+
+def say(msg):
+    with open(spec["log"], "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S  ") + msg + "\n")
+
+
+def alive(pid):
+    if NT:
+        import ctypes
+
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not h:
+            return False
+        try:
+            return k32.WaitForSingleObject(h, 0) == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def free(path):
+    """False while a running program holds the file (Windows: 'used by another process')."""
+    try:
+        with open(path, "ab"):
+            return True
+    except OSError as e:
+        return getattr(e, "winerror", None) != 32
+
+
+deadline = time.time() + spec.get("timeout", 900)
+say(f"Waiting for STRATA to close, to install {spec['version']}")
+while time.time() < deadline and (any(alive(p) for p in spec["wait"]) or not all(free(p) for p in spec["launchers"])):
+    time.sleep(0.4)
+ok, out = False, ""
+for attempt in range(1, 7):
+    r = subprocess.run(spec["pip"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       stdin=subprocess.DEVNULL, creationflags=0x08000000 if NT else 0)
+    out = (r.stdout or "") + (r.stderr or "")
+    if r.returncode == 0:
+        ok = True
+        break
+    say(f"pip failed (try {attempt}): " + (out.strip().splitlines() or [str(r.returncode)])[-1])
+    if not any(k in out for k in ("WinError 32", "WinError 5", "used by another process")):
+        break
+    time.sleep(5)
+say(f"Installed STRATA {spec['version']}" if ok else "The update did not finish:\n" + out[-4000:])
+try:
+    with open(spec["state"], encoding="utf-8") as f:
+        state = json.load(f)
+except Exception:
+    state = {}
+state["deferred"] = {"ok": ok, "version": spec["version"], "time": time.time(), "log": spec["log"]}
+if ok:
+    state.update(installed=spec["version"], last_install=time.time())
+with open(spec["state"], "w", encoding="utf-8") as f:
+    json.dump(state, f, indent=2)
+for p in spec.get("cleanup", []):
+    try:
+        os.remove(p)
+    except OSError:
+        pass
+try:
+    os.rmdir(os.path.dirname(os.path.abspath(sys.argv[1])))  # this helper's own temporary folder
+except OSError:
+    pass
+if spec.get("restart"):
+    if NT:
+        subprocess.Popen(spec["restart"], close_fds=True, creationflags=0x00000008 | 0x00000200)
+    else:
+        subprocess.Popen(spec["restart"], close_fds=True, start_new_session=True)
+'''
+
+
+def finish_after_exit(pending: RestartNeeded, restart_cmd=None, wait_pids=None) -> Path:
+    """Hand the install to a helper that runs pip once this STRATA has closed (and restarts the app)."""
+    log = log_path()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    if log.exists() and log.stat().st_size > 1_000_000:
+        log.write_text("", encoding="utf-8")
+    tmp = Path(tempfile.mkdtemp(prefix="strata-update-"))
+    helper, spec_file = tmp / "finish_update.py", tmp / "spec.json"
+    helper.write_text(_HELPER, encoding="utf-8")
+    spec = {
+        "wait": list(wait_pids) if wait_pids is not None else [os.getpid()],
+        "launchers": [str(p) for p in _launchers()] if _WINDOWS else [],
+        "pip": [_python(), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", *pending.pip_args],
+        "log": str(log), "state": str(_state_path()), "version": pending.version or "?",
+        "restart": restart_cmd, "cleanup": [*pending.cleanup, str(helper), str(spec_file)], "timeout": 900,
+    }
+    spec_file.write_text(json.dumps(spec, indent=2), encoding="utf-8")
+    _save_state(deferred={"pending": True, "version": spec["version"], "time": time.time(), "log": str(log)})
+    exe = Path(_python())
+    if sys.platform == "win32" and exe.with_name("pythonw.exe").exists():
+        exe = exe.with_name("pythonw.exe")  # no console window
+    spawn_detached([str(exe), str(helper), str(spec_file)])
+    return log
+
+
+def take_deferred_result() -> Optional[dict]:
+    """The outcome of an update finished after STRATA closed, once (None if there is none to report)."""
+    s = _state()
+    d = s.get("deferred")
+    if not d or d.get("pending"):
+        if d and d.get("pending") and time.time() - float(d.get("time", 0)) > 3600:
+            d = {"ok": False, "version": d.get("version"), "log": d.get("log"), "time": d.get("time")}
+        else:
+            return None
+    s.pop("deferred", None)
+    try:
+        _state_path().write_text(json.dumps(s, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+    return d
+
+
+def preload_modules() -> None:
+    """Import all of STRATA before its files change, so a running program keeps one consistent version."""
+    import importlib
+    import pkgutil
+
+    import strata
+
+    for m in pkgutil.walk_packages(strata.__path__, "strata."):
+        if m.name.endswith("__main__"):  # importing these would start the program
+            continue
+        if m.name.startswith("strata.gui") and "PySide6" not in sys.modules:
+            continue
+        try:
+            importlib.import_module(m.name)
+        except Exception:
+            pass
 
 
 def restart_command() -> list:

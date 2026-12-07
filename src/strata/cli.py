@@ -100,6 +100,12 @@ def _install_update(info, as_json=False, source=None) -> bool:
 
     try:
         version = updates.install(info, log=None if as_json else (lambda m: _err("  " + m)), source=source)
+    except updates.RestartNeeded as r:  # Windows: strata.exe is running this very command
+        log = updates.finish_after_exit(r)
+        if not as_json:
+            _err(f"STRATA {r.version} will be installed as soon as this command ends ({r.reason}). It takes a few "
+                 f"seconds; the details go to {log}.")
+        return True
     except updates.UpdateError as e:
         _err(f"The update did not finish:\n{e}")
         return False
@@ -772,6 +778,10 @@ def update(yes, check_only, token, folder, source, auto_check, as_json):
                                        for k, v in saved.items()))
         if auto_check is not None and token is None and folder is None and source is None and not check_only:
             return
+    done = updates.take_deferred_result()
+    if done and not as_json:
+        _err(f"The last update ({done.get('version')}) " + ("was installed." if done.get("ok") else
+             f"did not finish; see {done.get('log')}."))
     src = updates.detect_source()
     if src is None:
         msg = ("This STRATA is not a git clone, and no update source is set. Give it a folder of wheels "

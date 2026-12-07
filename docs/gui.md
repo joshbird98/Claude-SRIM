@@ -160,10 +160,12 @@ uses the same stopping tables as the simulations, so it shows exactly what the r
 ## Updates
 
 When a newer STRATA is available, a bar at the top of the window says so. Click
-**Update now**: the update installs in the background while you keep working, then
-**Restart now** starts the new version, back where you left off. **What's new** lists the
-changes; **Not now** hides the bar until tomorrow. *Help → Check for updates* checks
-straight away and holds the update settings. See [Updating STRATA](updating.md).
+**Update now** and keep working while it gets ready, then **Restart now**: STRATA closes,
+installs the new version and opens again, back where you left off. (Windows cannot replace a
+program while it runs, which is why the restart does the installing. With *Later*, it
+installs when you next close STRATA.) **What's new** lists the changes; **Not now** hides the
+bar until tomorrow. *Help → Check for updates* checks straight away and holds the update
+settings. See [Updating STRATA](updating.md).
 
 ## Files and settings
 

@@ -22,6 +22,7 @@ class UpdateWorker(QObject):
 
     checked = Signal(object)        # UpdateInfo
     installed = Signal(str)         # version now installed
+    deferred = Signal(object)       # RestartNeeded: it can only be installed once STRATA closes (Windows)
     failed = Signal(str)            # why the installation failed
     message = Signal(str)           # progress lines
 
@@ -57,7 +58,11 @@ class UpdateWorker(QObject):
 
         def work():
             try:
+                updates.preload_modules()  # this session keeps running one consistent version
                 version = updates.install(info, log=self.message.emit, source=self.source)
+            except updates.RestartNeeded as r:
+                self.deferred.emit(r)
+                return
             except Exception as e:
                 self.failed.emit(str(e))
                 return
@@ -125,6 +130,11 @@ class UpdateBar(QFrame):
 
     def show_installed(self, version):
         self._show(f"STRATA {version} is installed. Restart STRATA to start using it.", restart=True,
+                   notes=bool(self.info and self.info.notes), later_text="Later")
+
+    def show_ready(self, version):
+        self._show(f"STRATA {version} is ready. Restart STRATA to finish installing it (Windows cannot replace a "
+                   "program while it runs); otherwise it installs when you close STRATA.", restart=True,
                    notes=bool(self.info and self.info.notes), later_text="Later")
 
     def show_failed(self, msg):

@@ -91,6 +91,15 @@ jobs:
           venv/Scripts/strata.exe update --folder upd --check | tee check.txt
           grep -q "99.0.0 is available" check.txt
           venv/Scripts/strata.exe update --yes
+          # strata.exe cannot be replaced while it runs: the install finishes right after it exits
+          S="$(cygpath -u "$APPDATA")/STRATA"
+          for i in $(seq 1 90); do
+            if grep -q '"installed": "99.0.0"' "$S/update_state.json" 2>/dev/null; then break; fi
+            if grep -q '"ok": false' "$S/update_state.json" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          cat "$S/update.log" 2>/dev/null || true
+          grep -q '"installed": "99.0.0"' "$S/update_state.json"
           venv/Scripts/strata.exe --version | tee version.txt
           grep -q "99.0.0" version.txt
           venv/Scripts/strata.exe info
@@ -109,7 +118,7 @@ jobs:
         run: |
           git config --global user.email ci@example.com
           git config --global user.name CI
-          W="$RUNNER_TEMP/g"
+          W="$(cygpath -u "$RUNNER_TEMP")/g"
           mkdir -p "$W/dev"
           tar --exclude=./.git -cf - . | tar -C "$W/dev" -xf -
           cd "$W"
@@ -122,13 +131,22 @@ jobs:
       - name: Push a newer version, then strata.exe updates the clone while it runs
         shell: bash
         run: |
-          cd "$RUNNER_TEMP/g/dev"
+          cd "$(cygpath -u "$RUNNER_TEMP")/g/dev"
           sed -i 's/^__version__ = .*/__version__ = "99.0.0"/' src/strata/__init__.py
           git commit -qam "Version 99" && git push -q origin main
           cd ..
           venv/Scripts/strata.exe update --check | tee check.txt
           grep -q "99.0.0 is available" check.txt
           venv/Scripts/strata.exe update --yes
+          # strata.exe cannot be replaced while it runs: the install finishes right after it exits
+          S="$(cygpath -u "$APPDATA")/STRATA"
+          for i in $(seq 1 90); do
+            if grep -q '"installed": "99.0.0"' "$S/update_state.json" 2>/dev/null; then break; fi
+            if grep -q '"ok": false' "$S/update_state.json" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          cat "$S/update.log" 2>/dev/null || true
+          grep -q '"installed": "99.0.0"' "$S/update_state.json"
           venv/Scripts/strata.exe --version | tee version.txt
           grep -q "99.0.0" version.txt
           venv/Scripts/strata.exe info

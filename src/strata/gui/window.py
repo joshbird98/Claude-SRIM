@@ -163,6 +163,7 @@ class MainWindow(QMainWindow):
         self.updater = UpdateWorker(self)
         self.updater.checked.connect(self._update_checked)
         self.updater.installed.connect(self._update_installed)
+        self.updater.deferred.connect(self._update_deferred)
         self.updater.failed.connect(self._update_failed)
         self.updater.message.connect(self.update_bar.show_message)
         self.updater.message.connect(self._log)
@@ -170,6 +171,8 @@ class MainWindow(QMainWindow):
         self.update_bar.notes_clicked.connect(lambda: show_notes(self, self.update_bar.info))
         self.update_bar.restart_clicked.connect(self.restart)
         self._installing = False
+        self._pending_install = None  # an update to finish when STRATA closes (Windows)
+        self._restarting = False
         self._update_dialog = None
         self.update_timer = QTimer(self)
         self.update_timer.setInterval(12 * 3600 * 1000)
@@ -177,6 +180,7 @@ class MainWindow(QMainWindow):
         if updates.auto_check_enabled():
             QTimer.singleShot(4000, self.check_updates_quietly)
             self.update_timer.start()
+        QTimer.singleShot(1000, self._report_last_update)
 
         self._make_actions()
         self._make_menus()
@@ -391,6 +395,13 @@ class MainWindow(QMainWindow):
                 return
             self.worker.stop()
             self.bworker.stop()
+        if self._pending_install is not None:  # finish the update once this window has gone
+            try:
+                updates.finish_after_exit(self._pending_install,
+                                          updates.restart_command() if self._restarting else None)
+            except Exception as exc:
+                self._log(f"Could not finish the update: {exc}")
+            self._pending_install = None
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("splitter", self.split.saveState())
         self.settings.setValue("last_job", json.dumps({
@@ -959,20 +970,40 @@ class MainWindow(QMainWindow):
         self._log(f"Installed STRATA {version}; restart to use it.")
         self.update_bar.show_installed(version)
 
+    def _update_deferred(self, pending):
+        self._installing = False
+        self._pending_install = pending
+        self._log(f"STRATA {pending.version} will be installed when STRATA closes ({pending.reason}).")
+        self.update_bar.show_ready(pending.version)
+
     def _update_failed(self, msg):
         self._installing = False
         self._log(f"The update did not finish: {msg}")
         self.update_bar.show_failed(msg)
 
+    def _report_last_update(self):
+        done = updates.take_deferred_result()
+        if not done:
+            return
+        if done.get("ok"):
+            self._status(f"STRATA was updated to {done.get('version')}.")
+        else:
+            self.update_bar.show_failed(f"the last update ({done.get('version')}) did not finish. The details are in "
+                                        f"{done.get('log')}")
+
     def restart(self):
         """Close (saving the setup as usual) and start STRATA again, so the new version runs."""
+        deferred = self._pending_install is not None
+        self._restarting = True
         if not self.close():  # a running simulation asks first
+            self._restarting = False
             return
-        try:
-            updates.spawn_detached(updates.restart_command())
-        except OSError as e:
-            QMessageBox.warning(None, "STRATA", f"STRATA could not start again by itself ({e}). Start it from the "
-                                "Start menu.")
+        if not deferred:  # otherwise the helper starts STRATA once the update is installed
+            try:
+                updates.spawn_detached(updates.restart_command())
+            except OSError as e:
+                QMessageBox.warning(None, "STRATA", f"STRATA could not start again by itself ({e}). Start it from "
+                                    "the Start menu.")
         QApplication.quit()
 
     def _help(self, page):
