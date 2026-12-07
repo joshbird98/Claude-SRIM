@@ -29,6 +29,9 @@ def main(argv=None) -> int:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         except Exception:
             pass
+    from .. import updates
+
+    updates.cleanup_old_launchers()  # left behind by an update while they were running
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("STRATA")
     app.setOrganizationName("STRATA")

@@ -5,9 +5,10 @@ so the other computer does not need git or access to the repository.
 
 ## Get the wheel
 
-- **From GitHub:** every push builds one. Open the repository's *Actions* tab, click the latest
-  successful *tests* run, and download **strata-wheel** under *Artifacts* (a zip with the wheel
-  inside).
+- **From GitHub:** every new version is published as a release. Open the repository's
+  *Releases* page (on the right of its front page) and download `strata_ions-<version>-py3-none-any.whl`
+  from the latest one. Between releases, every push also builds one: open the *Actions* tab,
+  click the latest successful *tests* run, and download **strata-wheel** under *Artifacts*.
 - **Build it yourself** in your clone: `pip wheel --no-deps -w dist .` puts it in `dist/`.
 
 Copy it to the other computer by USB stick, OneDrive, email and so on.
@@ -20,7 +21,7 @@ Copy it to the other computer by USB stick, OneDrive, email and so on.
    address bar and press Enter) and run:
 
     ```bash
-    pip install "strata_ions-0.2.0-py3-none-any.whl[gui]"
+    pip install "strata_ions-0.3.0-py3-none-any.whl[gui]"
     strata shortcut
     ```
 
@@ -34,11 +35,15 @@ built into the app (*Help*), so it works without the repository too.
 
 ## Updating
 
-Install the newer wheel the same way. If it has the same version number as the one already
-installed, add `--force-reinstall --no-deps`:
+STRATA can update itself: run `strata update`, or use *Help → Check for updates* in the app.
+On a computer without your git login it needs to be told where to look once, either a
+read-only GitHub token or a folder where you put new wheels. See [Updating STRATA](updating.md).
+
+By hand: install the newer wheel the same way. If it has the same version number as the one
+already installed, add `--force-reinstall --no-deps`:
 
 ```bash
-pip install --force-reinstall --no-deps strata_ions-0.2.0-py3-none-any.whl
+pip install --force-reinstall --no-deps strata_ions-0.3.0-py3-none-any.whl
 ```
 
 ## Notes

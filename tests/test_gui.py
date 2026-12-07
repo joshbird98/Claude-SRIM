@@ -16,6 +16,10 @@ def app(tmp_path_factory):
     from PySide6.QtWidgets import QApplication
 
     os.environ["STRATA_LIBRARY"] = str(tmp_path_factory.mktemp("library"))
+    os.environ["STRATA_NO_UPDATE_CHECK"] = "1"  # tests never ask GitHub
+    cfg = str(tmp_path_factory.mktemp("config"))
+    os.environ["APPDATA"] = cfg  # STRATA's own settings file, kept out of the real one
+    os.environ["XDG_CONFIG_HOME"] = cfg
 
     # keep the test settings out of the user's registry / config folder
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
@@ -219,3 +223,50 @@ def test_stopping_tab(app):
         app.processEvents()
         assert len(t.chart.series) == 3
     t.close()
+
+
+def test_update_bar_and_restart(app, monkeypatch, quiet_dialogs):
+    from PySide6.QtWidgets import QApplication
+
+    from strata import updates
+    from strata.gui.update_ui import UpdateDialog
+    from strata.gui.window import MainWindow
+
+    class Fake:
+        kind = "fake"
+        applied = 0
+
+        def describe(self):
+            return "a fake source"
+
+        def check(self, interactive=False):
+            return updates.UpdateInfo("fake", "a fake source", current="0.3.0", latest="0.4.0", available=True,
+                                      notes="## 0.4.0\n- better", key="0.4.0")
+
+        def apply(self, info, log=None):
+            log("installing the wheel")
+            Fake.applied += 1
+            return "0.4.0"
+
+    monkeypatch.setattr(updates, "detect_source", lambda: Fake())
+    w = MainWindow()
+    assert w.update_bar.isHidden()
+    w.updater.check()
+    _wait(app, lambda: not w.update_bar.isHidden())
+    assert "0.4.0 is available" in w.update_bar.text.text() and not w.update_bar.update_btn.isHidden()
+    w.install_update()
+    _wait(app, lambda: not w._installing)
+    assert Fake.applied == 1 and not w.update_bar.restart_btn.isHidden()
+    assert "0.4.0 is installed" in w.update_bar.text.text()
+    d = UpdateDialog(w, w.updater)  # Help > Check for updates
+    _wait(app, lambda: d.info is not None)
+    assert not d.update_btn.isHidden() and "0.4.0" in d.status.text()
+    d.auto.setChecked(False)
+    d.reject()
+    assert updates.settings()["auto_check"] is False
+    spawned = []
+    monkeypatch.setattr(updates, "spawn_detached", lambda cmd: spawned.append(cmd))
+    monkeypatch.setattr(QApplication, "quit", staticmethod(lambda: None))
+    w.restart()
+    assert spawned and spawned[0][-2:] == ["-m", "strata.gui"]
+    assert not quiet_dialogs

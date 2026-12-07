@@ -112,7 +112,7 @@ have a neighbour of the same kind within 10 nm (and how many would if the same d
 single atoms). *Depth profiles* gains a profile for each kind of atom and a
 *Distances between atoms of one molecule* view, and *Ion positions* colours the atoms by kind.
 
-![N2 at 10 keV into diamond: per-molecule summary and sibling distances](images/gui-molecule.png)
+![N2 at 10 keV into diamond: the range of N, damage per molecule, and how far apart the two N atoms of each molecule end up](images/gui-molecule.png)
 
 ### Working with charts
 
@@ -156,6 +156,14 @@ of the layers, like SRIM's SR Module, in eV/(10¹⁵ atoms/cm²), keV/µm, MeV·
 uses the same stopping tables as the simulations, so it shows exactly what the runs use.
 
 ![Stopping powers in the dark theme](images/gui-stopping-dark.png)
+
+## Updates
+
+When a newer STRATA is available, a bar at the top of the window says so. Click
+**Update now**: the update installs in the background while you keep working, then
+**Restart now** starts the new version, back where you left off. **What's new** lists the
+changes; **Not now** hides the bar until tomorrow. *Help → Check for updates* checks
+straight away and holds the update settings. See [Updating STRATA](updating.md).
 
 ## Files and settings
 

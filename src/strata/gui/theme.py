@@ -148,5 +148,11 @@ QProgressBar::chunk {{ background: {t.accent}; border-radius: 3px; }}
 QPlainTextEdit#Log {{ font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 9pt; }}
 QToolButton#SectionHeader {{ border: none; font-weight: 600; padding: 2px 0; text-align: left; }}
 QStatusBar {{ background: {t.window}; }}
+QFrame#UpdateBar {{ background: {t.wash}; border: 1px solid {t.selection}; border-radius: 8px; }}
+QFrame#UpdateBar QLabel {{ background: transparent; }}
+QPushButton#Primary {{ background: {t.accent}; color: {t.accent_text}; font-weight: 600; border: none;
+  border-radius: 6px; padding: 5px 14px; }}
+QPushButton#Primary:hover {{ background: {QColor(t.accent).darker(110).name()}; }}
+QPushButton#Primary:disabled {{ background: {t.grid}; color: {t.text2}; }}
 QToolButton::menu-indicator {{ image: none; width: 0px; }}
 """

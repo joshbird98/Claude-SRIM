@@ -26,6 +26,9 @@ Molecular ions work like any other: `strata new -i 13CO2 -e 30 -t Si` follows ev
 molecule and reports per-species ranges, damage per molecule and how far apart the atoms of one
 molecule end up (see [Molecular ions](docs/molecules.md)).
 
+Updating: `strata update`, or the *Update now* button in the app (see
+[Updating STRATA](docs/updating.md)).
+
 On a computer without access to this repository, install from the wheel file instead; see
 [Installing on another computer](docs/installing.md).
 

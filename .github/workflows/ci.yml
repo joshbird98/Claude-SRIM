@@ -64,6 +64,76 @@ jobs:
           name: claude-skill
           path: dist/*.skill
 
+  update:
+    # strata.exe updates itself while it is running (Windows cannot overwrite a running program)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install this version from its wheel, in a fresh environment
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps -w old .
+          python -m venv venv
+          venv/Scripts/python -m pip install --disable-pip-version-check old/*.whl
+          venv/Scripts/strata.exe --version
+      - name: Make a newer wheel (99.0.0) in an update folder
+        shell: bash
+        run: |
+          sed -i 's/^__version__ = .*/__version__ = "99.0.0"/' src/strata/__init__.py
+          python -m pip wheel --no-deps -w upd .
+          ls upd
+      - name: Update with strata.exe itself
+        shell: bash
+        run: |
+          venv/Scripts/strata.exe update --folder upd --check | tee check.txt
+          grep -q "99.0.0 is available" check.txt
+          venv/Scripts/strata.exe update --yes
+          venv/Scripts/strata.exe --version | tee version.txt
+          grep -q "99.0.0" version.txt
+          venv/Scripts/strata.exe info
+          if ls venv/Scripts | grep -q "old-"; then echo "old launchers were left behind"; ls venv/Scripts; exit 1; fi
+
+  update-git:
+    # the usual setup on your own computer: a clone installed with pip install -e, updating from its remote
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: A clone of a GitHub-like remote, installed with pip install -e
+        shell: bash
+        run: |
+          git config --global user.email ci@example.com
+          git config --global user.name CI
+          W="$RUNNER_TEMP/g"
+          mkdir -p "$W/dev"
+          tar --exclude=./.git -cf - . | tar -C "$W/dev" -xf -
+          cd "$W"
+          git init -q --bare -b main remote.git
+          cd dev && git init -q -b main && git add -A && git commit -qm "this version" && git remote add origin ../remote.git && git push -q -u origin main && cd ..
+          git clone -q remote.git laptop
+          python -m venv venv
+          venv/Scripts/python -m pip install --disable-pip-version-check -e laptop
+          venv/Scripts/strata.exe --version
+      - name: Push a newer version, then strata.exe updates the clone while it runs
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/g/dev"
+          sed -i 's/^__version__ = .*/__version__ = "99.0.0"/' src/strata/__init__.py
+          git commit -qam "Version 99" && git push -q origin main
+          cd ..
+          venv/Scripts/strata.exe update --check | tee check.txt
+          grep -q "99.0.0 is available" check.txt
+          venv/Scripts/strata.exe update --yes
+          venv/Scripts/strata.exe --version | tee version.txt
+          grep -q "99.0.0" version.txt
+          venv/Scripts/strata.exe info
+          if ls venv/Scripts | grep -q "old-"; then echo "old launchers were left behind"; ls venv/Scripts; exit 1; fi
+
   docs:
     runs-on: ubuntu-latest
     steps:
@@ -73,3 +143,31 @@ jobs:
           python-version: "3.12"
       - run: pip install mkdocs-material
       - run: mkdocs build --strict
+
+  release:
+    # a new version on main becomes a GitHub release with the wheel and the Claude skill,
+    # which is where installed copies of STRATA look for updates
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, gui, wheel, update, update-git, docs]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python3 -c "import re; print(re.search(r'__version__ = \"([^\"]+)\"', open('src/strata/__init__.py').read()).group(1))")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
+            echo "v$v is already released"
+            exit 0
+          fi
+          python3 tools/release_notes.py "$v" > notes.md
+          ls dist
+          gh release create "v$v" dist/*.whl dist/*.skill --title "STRATA $v" --notes-file notes.md --target "$GITHUB_SHA"

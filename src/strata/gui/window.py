@@ -13,17 +13,19 @@ from PySide6.QtCore import QByteArray, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
-    QSplitter, QStyle, QTabWidget, QToolButton,
+    QSplitter, QStyle, QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from .. import __version__
 from .. import library as L
+from .. import updates
 from .batch_tab import BatchTab
 from .editor import JobEditor, JobError, default_job_dict, friendly_error
 from .library_tab import LibraryTab
 from .results_view import ResultsView
 from .stopping_tab import StoppingTab
 from .theme import DARK, LIGHT, palette, stylesheet, system_prefers_dark
+from .update_ui import UpdateBar, UpdateDialog, UpdateWorker, show_notes
 from .worker import BatchWorker, RunWorker, warm_up
 
 JOB_FILTER = "STRATA job files (*.toml *.json);;SRIM TRIM.IN files (*.IN *.in);;All files (*)"
@@ -130,7 +132,17 @@ class MainWindow(QMainWindow):
         self.split.setStretchFactor(1, 1)
         self.split.setSizes([450, 950])
         self.split.setChildrenCollapsible(False)
-        self.setCentralWidget(self.split)
+        self.update_bar = UpdateBar()
+        central = QWidget()
+        cl = QVBoxLayout(central)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setSpacing(0)
+        bar_row = QVBoxLayout()
+        bar_row.setContentsMargins(8, 6, 8, 4)
+        bar_row.addWidget(self.update_bar)
+        cl.addLayout(bar_row)
+        cl.addWidget(self.split, 1)
+        self.setCentralWidget(central)
 
         # ---- workers
         self.worker = RunWorker(self)
@@ -148,6 +160,23 @@ class MainWindow(QMainWindow):
         self.bworker.failed.connect(self._batch_failed)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._live_tick)
+        self.updater = UpdateWorker(self)
+        self.updater.checked.connect(self._update_checked)
+        self.updater.installed.connect(self._update_installed)
+        self.updater.failed.connect(self._update_failed)
+        self.updater.message.connect(self.update_bar.show_message)
+        self.updater.message.connect(self._log)
+        self.update_bar.update_clicked.connect(self.install_update)
+        self.update_bar.notes_clicked.connect(lambda: show_notes(self, self.update_bar.info))
+        self.update_bar.restart_clicked.connect(self.restart)
+        self._installing = False
+        self._update_dialog = None
+        self.update_timer = QTimer(self)
+        self.update_timer.setInterval(12 * 3600 * 1000)
+        self.update_timer.timeout.connect(self.check_updates_quietly)
+        if updates.auto_check_enabled():
+            QTimer.singleShot(4000, self.check_updates_quietly)
+            self.update_timer.start()
 
         self._make_actions()
         self._make_menus()
@@ -246,11 +275,15 @@ class MainWindow(QMainWindow):
         h = mb.addMenu("&Help")
         h.addAction(self.a_help)
         for label, page in (("Using the desktop app", "gui.md"), ("The library", "library.md"),
+                            ("Molecular ions", "molecules.md"),
                             ("Job files", "job-files.md"), ("Batch runs and reports", "batch.md"),
                             ("Output files", "outputs.md"), ("Physics", "physics.md"),
                             ("Validation against SRIM", "validation.md")):
             h.addAction(label, lambda p=page: self._help(p))
         h.addSeparator()
+        self.a_updates = QAction("Check for &updates…", self, triggered=self.check_updates)
+        h.addAction(self.a_updates)
+        h.addAction("Updating STRATA", lambda: self._help("updating.md"))
         if sys.platform == "win32" or sys.platform.startswith("linux"):
             h.addAction("Add STRATA to the Start menu" if sys.platform == "win32" else "Add STRATA to the applications menu",
                         self.add_shortcut)
@@ -346,6 +379,11 @@ class MainWindow(QMainWindow):
         self._update_placeholders()
 
     def closeEvent(self, e):  # noqa: N802
+        if self._installing:
+            QMessageBox.information(self, "STRATA", "STRATA is installing an update. Please wait a moment, then "
+                                    "close it again.")
+            e.ignore()
+            return
         if self.worker.busy() or self.bworker.busy():
             ans = QMessageBox.question(self, "STRATA", "A simulation is running. Stop it and quit?")
             if ans != QMessageBox.StandardButton.Yes:
@@ -878,6 +916,65 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "The batch failed", f"{last}\n\nThe Log tab has the details.")
 
     # ------------------------------------------------------------------ misc
+    # ------------------------------------------------------------------ updates
+    def check_updates_quietly(self):
+        """The automatic check: shows the bar only if there is something to install."""
+        if updates.auto_check_enabled() and not self._installing:
+            self.updater.check()
+
+    def check_updates(self):
+        """Help → Check for updates: a fresh check, with the update settings."""
+        if self._installing:
+            return
+        d = UpdateDialog(self, self.updater)
+        self._update_dialog = d
+        ok = d.exec()
+        self._update_dialog = None
+        if updates.auto_check_enabled():
+            self.update_timer.start()
+        else:
+            self.update_timer.stop()
+        if ok and d.info is not None and d.info.available:
+            self.update_bar.show_available(d.info)
+            self.install_update()
+
+    def _update_checked(self, info):
+        if info.error:
+            self._log(f"Update check: {info.error}")
+            return
+        self._log(f"Update check ({info.where}): {info.headline()}")
+        if info.available and (self._update_dialog is not None or not updates.snoozed(info.key)):
+            self.update_bar.show_available(info)
+
+    def install_update(self):
+        info = self.update_bar.info or self.updater.info
+        if info is None or self._installing:
+            return
+        self._installing = True
+        self.update_bar.show_installing()
+        self.updater.install(info)
+
+    def _update_installed(self, version):
+        self._installing = False
+        self._log(f"Installed STRATA {version}; restart to use it.")
+        self.update_bar.show_installed(version)
+
+    def _update_failed(self, msg):
+        self._installing = False
+        self._log(f"The update did not finish: {msg}")
+        self.update_bar.show_failed(msg)
+
+    def restart(self):
+        """Close (saving the setup as usual) and start STRATA again, so the new version runs."""
+        if not self.close():  # a running simulation asks first
+            return
+        try:
+            updates.spawn_detached(updates.restart_command())
+        except OSError as e:
+            QMessageBox.warning(None, "STRATA", f"STRATA could not start again by itself ({e}). Start it from the "
+                                "Start menu.")
+        QApplication.quit()
+
     def _help(self, page):
         from .help import show_help
 

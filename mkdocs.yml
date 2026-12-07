@@ -27,6 +27,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Installing on another computer: installing.md
+  - Updating STRATA: updating.md
   - Desktop app: gui.md
   - The library: library.md
   - Job files: job-files.md

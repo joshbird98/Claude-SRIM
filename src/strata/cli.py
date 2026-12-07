@@ -43,7 +43,8 @@ class _Progress:
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
 @click.version_option(__version__, prog_name="strata")
-def main():
+@click.pass_context
+def main(ctx):
     """STRATA: ion stopping and transport in amorphous targets (SRIM/TRIM physics).
 
     Typical use:
@@ -54,7 +55,57 @@ def main():
       strata run TRIM.IN --ions 50000 --out results/
       strata new -i B,P -e 10,20,50,100 -t Si -o sweep.toml
       strata batch sweep.toml
+      strata update                 # get the newest STRATA
     """
+    from . import updates
+
+    updates.cleanup_old_launchers()
+    interactive = sys.stdin.isatty() and sys.stderr.isatty()
+    if updates.wants_auto_check(ctx.invoked_subcommand, sys.argv[1:], interactive):
+        updates._save_state(last_check=time.time())  # at most one try a day, even if this one is cut short
+        bg = updates.BackgroundCheck()
+        bg.start()
+        ctx.call_on_close(lambda: _offer_update(bg))
+
+
+def _offer_update(bg):
+    """At the end of an interactive command: if the daily check found an update, offer it."""
+    from . import updates
+
+    bg.join(timeout=2.0)
+    info = bg.info
+    if info is None or info.error or not info.available or updates.snoozed(info.key):
+        return
+    _err("")
+    _err(info.headline())
+    if info.notes:
+        _err(updates.short_notes(info.notes, 6))
+    if info.blocked:
+        _err(f"It cannot be installed automatically: {info.blocked}")
+        updates.snooze(info.key, 7)
+        return
+    try:
+        yes = click.confirm("Update now?", default=True, err=True)
+    except (click.Abort, EOFError):
+        yes = False
+    if not yes:
+        updates.snooze(info.key, 7)
+        _err("OK. Run 'strata update' whenever you want it (or 'strata update --auto-check off' to stop asking).")
+        return
+    _install_update(info, source=bg.source)
+
+
+def _install_update(info, as_json=False, source=None) -> bool:
+    from . import updates
+
+    try:
+        version = updates.install(info, log=None if as_json else (lambda m: _err("  " + m)), source=source)
+    except updates.UpdateError as e:
+        _err(f"The update did not finish:\n{e}")
+        return False
+    if not as_json:
+        _err(f"Updated to STRATA {version}. If the desktop app is open, restart it to use the new version.")
+    return True
 
 
 @main.command()
@@ -682,14 +733,108 @@ def shortcut(desktop, remove):
 
 
 @main.command()
+@click.option("-y", "--yes", is_flag=True, help="Install without asking")
+@click.option("--check", "check_only", is_flag=True, help="Only check; do not install")
+@click.option("--token", help="Read-only GitHub access token for the private repository (saved; 'none' removes it)")
+@click.option("--folder", help="Folder where new strata_ions-*.whl files are put (saved; 'none' removes it)")
+@click.option("--source", type=click.Choice(["auto", "git", "github", "folder", "none"]),
+              help="Where to look for updates (saved; default auto)")
+@click.option("--auto-check", type=click.Choice(["on", "off"]), help="Check in the background once a day (saved)")
+@click.option("--json", "as_json", is_flag=True, help="Print the result as JSON")
+def update(yes, check_only, token, folder, source, auto_check, as_json):
+    """Check for a newer STRATA and install it.
+
+    \b
+    Where updates come from depends on how STRATA was installed:
+      a git clone (pip install -e .)  its branch on GitHub, with your git login
+      a wheel                          GitHub releases (needs --token while the
+                                       repository is private), or --folder
+    Settings given here are saved for next time:
+      strata update --token github_pat_...      (read-only token, Contents: read)
+      strata update --folder "S:\\STRATA\\wheels"
+      strata update --auto-check off
+    """
+    from . import updates
+
+    saved = {}
+    if token is not None:
+        saved["token"] = None if token.lower() == "none" else token.strip()
+    if folder is not None:
+        saved["folder"] = None if folder.lower() == "none" else str(Path(folder).expanduser().resolve())
+    if source is not None:
+        saved["source"] = None if source == "auto" else source
+    if auto_check is not None:
+        saved["auto_check"] = auto_check == "on"
+    if saved:
+        updates.save_settings(**saved)
+        if not as_json:
+            _err("Saved: " + ", ".join(f"{k} = {'(removed)' if v is None else ('***' if k == 'token' else v)}"
+                                       for k, v in saved.items()))
+        if auto_check is not None and token is None and folder is None and source is None and not check_only:
+            return
+    src = updates.detect_source()
+    if src is None:
+        msg = ("This STRATA is not a git clone, and no update source is set. Give it a folder of wheels "
+               "(strata update --folder PATH) or a GitHub token (strata update --token TOKEN).")
+        if as_json:
+            click.echo(json.dumps({"error": msg}, indent=2))
+        else:
+            _err(msg)
+        sys.exit(1)
+    if not as_json:
+        _err(f"Checking {src.describe()}...")
+    info = updates.check(interactive=True, source=src)
+    result = info.to_dict()
+    if info.error:
+        if as_json:
+            click.echo(json.dumps(result, indent=2))
+        else:
+            _err(info.headline())
+        sys.exit(1)
+    if not info.available or check_only or info.blocked:
+        if as_json:
+            click.echo(json.dumps(result, indent=2))
+        else:
+            click.echo(info.headline())
+            if info.available and info.notes:
+                click.echo("What's new:\n" + updates.short_notes(info.notes, 20))
+            if info.blocked:
+                _err(f"It cannot be installed automatically: {info.blocked}")
+            elif info.available:
+                _err("Install it with: strata update")
+        sys.exit(1 if info.blocked else 0)
+    if not as_json:
+        click.echo(info.headline())
+        if info.notes:
+            click.echo("What's new:\n" + updates.short_notes(info.notes, 20))
+    if not yes:
+        if as_json or not sys.stdin.isatty():
+            if as_json:
+                click.echo(json.dumps(result, indent=2))
+            else:
+                _err("Run 'strata update --yes' to install it.")
+            return
+        if not click.confirm("Update now?", default=True):
+            return
+    ok = _install_update(info, as_json, source=src)
+    if as_json:
+        result["installed"] = ok
+        click.echo(json.dumps(result, indent=2))
+    sys.exit(0 if ok else 1)
+
+
+@main.command()
 @click.option("--json", "as_json", is_flag=True)
 def info(as_json):
     """Show version, CPU and library information."""
     import numba
     import numpy
 
+    from . import updates
+
     d = {"strata": __version__, "python": sys.version.split()[0], "numpy": numpy.__version__,
-         "numba": numba.__version__, "cpu_count": os.cpu_count(), "platform": sys.platform}
+         "numba": numba.__version__, "cpu_count": os.cpu_count(), "platform": sys.platform,
+         "updates": updates.describe_setup()}
     if as_json:
         click.echo(json.dumps(d, indent=2))
     else:

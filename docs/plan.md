@@ -9,7 +9,7 @@ Each phase ends with something usable.
 | 2. Full physics | Full cascades, sputtering, every SRIM output file, damage options (SRIM-compatible, NRT, corrected F-C, arc-dpa), per-ion HDF5 data, molecular ions | Damage and sputter-yield agreement report | Cascades, sputtering, SRIM-compatible / Lin 2023 damage and molecular ions done; arc-dpa next |
 | 3. Batches, reports, agents | Sweep files, XLSX with native charts, HTML/PDF reports, Python API, MCP server | - | Sweeps, batch and run reports (HTML, XLSX), Python API done; PDF and MCP server next |
 | 4. GUI | Qt desktop app: live plots, periodic table, layer editor, run comparison, SIMS overlay | - | [Desktop app](gui.md) and [library](library.md) done: job editor with materials, live plots, results, batch tab, stopping powers, projects/experiments with notes, search and run comparison; periodic table and SIMS overlay next |
-| 5. Release | Per-user Windows installer built on GitHub Actions, help guide/wiki, beta testing | - | |
+| 5. Release | Per-user Windows installer built on GitHub Actions, help guide/wiki, self-updates, beta testing | - | Releases published by CI and self-updates (git clone, GitHub releases, wheel folder) done |
 | 6. Extras | Recipe planner, dynamic (TRIDYN-like) mode, beam realism, co-location analytics | - | |
 
 ## Physics fidelity
