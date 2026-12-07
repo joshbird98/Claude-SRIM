@@ -7,7 +7,7 @@ import numba
 import numpy as np
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, nogil=True)
 def nearest(x, y, z, side, rmax, group):
     """Nearest-neighbour distance (capped at rmax) of every point, periodic in y and z; and whether it is a sibling."""
     n = x.size

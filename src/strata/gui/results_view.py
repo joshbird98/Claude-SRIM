@@ -7,12 +7,13 @@ import math
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QScrollArea, QSplitter,
+    QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSplitter,
     QStyledItemDelegate, QTabWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from .. import diagnostics as D
 from .theme import LIGHT, Theme
-from .widgets import CopyTable, TileGrid
+from .widgets import CopyTable, TileGrid, scrolled_page
 
 # pyqtgraph and the simulation kernel are imported when the first chart is needed, so the
 # window can appear before they have loaded.
@@ -171,11 +172,7 @@ class ResultsView(QWidget):
         self.empty_tips.setWordWrap(True)
         self.empty_tips.setObjectName("Muted")
         sl.addWidget(self.empty_tips)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        scroll.setWidget(sw)
-        self.tabs.addTab(scroll, "Summary")
+        self.tabs.addTab(scrolled_page(sw), "Summary")
 
         # ---- profiles
         self.view = QComboBox()
@@ -236,6 +233,7 @@ class ResultsView(QWidget):
         self._set_views(None)
         self._show_empty(True)
 
+    @D.span("charts: create")
     def _ensure_charts(self):
         """Create the charts (and import pyqtgraph) the first time they are needed."""
         if self.chart is not None:
@@ -306,6 +304,7 @@ class ResultsView(QWidget):
         self.stale_text.setText(text or "")
         self.stale.setVisible(bool(text))
 
+    @D.span("results: show estimate")
     def show_preview(self, res, seconds: float, full_ions: int = 0, full_mode: str = ""):
         """The quick estimate of the current setup (shown until a full run is made)."""
         self._ensure_charts()
@@ -361,6 +360,7 @@ class ResultsView(QWidget):
         self.subheading.setText(f"Preparing {job.simulation.ions:,} {what} ({job.simulation.mode} mode); the results "
                                 "appear here as they come in.")
 
+    @D.span("results: draw live")
     def show_live(self, res, done, total, elapsed):
         """Update from a snapshot of a run in progress."""
         self._ensure_charts()
@@ -394,6 +394,7 @@ class ResultsView(QWidget):
         self.refresh_profiles(keep_view=not first)
         self._refresh_mini(keep_view=False)
 
+    @D.span("results: draw")
     def show_results(self, res, fluence=None, saved_to=None):
         from ..report import run_report_data, run_subtitle
 
@@ -410,8 +411,9 @@ class ResultsView(QWidget):
         sub = run_subtitle(res)
         if res.n_ions < res.job.simulation.ions:
             sub += f" · stopped early: {res.n_ions:,} of {res.job.simulation.ions:,} ions"
+        self._sub_base = sub
         if saved_to:
-            sub += "\n" + (saved_to if str(saved_to).startswith("Saved") else f"Saved in {saved_to}")
+            sub += "\n" + (saved_to if str(saved_to).startswith(("Saved", "Saving")) else f"Saved in {saved_to}")
         self.subheading.setText(sub)
         self.tiles.set_tiles([t for t in data["tiles"] if t.get("label") != "Run time"])  # it is in the status bar
         if data["warnings"]:
@@ -427,6 +429,12 @@ class ResultsView(QWidget):
         self.refresh_profiles()
         self._refresh_mini()
         self.refresh_positions()
+
+    def set_saved(self, text):
+        """Where the run on show was saved (it is saved in the background after it is shown)."""
+        base = getattr(self, "_sub_base", None)
+        if base is not None and not self._live and not self._preview:
+            self.subheading.setText(base + ("\n" + text if text else ""))
 
     def set_fluence(self, fluence):
         self.fluence = fluence
@@ -576,6 +584,7 @@ class ResultsView(QWidget):
             return out, f"Energy loss, eV / ({u} · {per})", "Energy loss", "electronic (ionisation) and nuclear (phonons)"
         return out, "", "", ""
 
+    @D.span("results: profiles")
     def refresh_profiles(self, *_, keep_view=False):
         res = self.res
         if res is None or self.chart is None:
@@ -603,6 +612,7 @@ class ResultsView(QWidget):
                            x_range=(0, self._x_extent(res) / f), keep_view=keep_view)
 
     # ------------------------------------------------------------------ positions
+    @D.span("results: positions")
     def refresh_positions(self, *_):
         res = self.res
         if self.pos_plot is None:

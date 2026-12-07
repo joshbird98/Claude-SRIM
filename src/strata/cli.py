@@ -688,24 +688,29 @@ def stopping(ion, target, density, emin, emax, points, model, as_json):
 
 @main.command()
 @click.argument("job", required=False, type=click.Path(exists=True, dir_okay=False))
-def gui(job):
+@click.option("--profile", is_flag=True,
+              help="Record a performance report: how long each part of STRATA takes and where it freezes. Use the "
+                   "app as usual, then close it; the report's location is printed here.")
+def gui(job, profile):
     """Open the STRATA desktop app, optionally with a job file.
 
     Needs the GUI packages: pip install "strata-ions[gui]" (or, in the STRATA
     folder, pip install -e ".[gui]"). The 'strata-gui' command does the same
     without a console window.
     """
-    try:
-        import PySide6  # noqa: F401
-        import pyqtgraph  # noqa: F401
-    except ImportError:
+    from importlib.util import find_spec  # installed? (without the second it takes to import them)
+
+    if find_spec("PySide6") is None or find_spec("pyqtgraph") is None:
         _err('The desktop app needs PySide6 and pyqtgraph. Install them with:\n'
              '  pip install PySide6 pyqtgraph\n'
              'or, in the STRATA folder:  pip install -e ".[gui]"')
         sys.exit(1)
     from .gui import main as gui_main
 
-    sys.exit(gui_main(["strata-gui"] + ([job] if job else [])))
+    if profile:
+        click.echo("Recording a performance report. Use STRATA as usual (start-up, an estimate, a run or two), "
+                   "then close it.")
+    sys.exit(gui_main(["strata-gui"] + ([job] if job else []) + (["--profile"] if profile else [])))
 
 
 @main.command()

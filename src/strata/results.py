@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+
 import math
 from dataclasses import dataclass
 
@@ -101,8 +103,8 @@ class Results:
         return f"{a['symbol']}{k + 1}" if sum(1 for b in self.atoms if b["symbol"] == a["symbol"]) > 1 else a["symbol"]
 
     # ------------------------------------------------------------------ statistics
-    @property
-    def range_stats(self) -> dict:
+    @functools.cached_property
+    def range_stats(self) -> dict:  # cached: a Results never changes, and drawing one asks for this a few times
         x, y, z = (self.final_xyz[self.stopped_mask, i] for i in range(3))
         r = np.sqrt(y * y + z * z)
         out = {

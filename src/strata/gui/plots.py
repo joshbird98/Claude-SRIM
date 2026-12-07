@@ -263,7 +263,9 @@ class Chart(QWidget):
         self.sub.setText(subtitle)
         self.sub.setVisible(bool(subtitle))
         self._redraw(keep_view=keep_view)
-        self._fill_table()
+        self._table_stale = True
+        if self.stack.currentIndex() == 1:  # the numbers are on show; otherwise they are filled when asked for
+            self._fill_table()
 
     def clear(self):
         self.series = []
@@ -272,7 +274,37 @@ class Chart(QWidget):
         self.legend.setText("")
         self.table.model_.set([], [])
 
+    def _signature(self):
+        return (tuple((s["name"], s["color"], s.get("err") is not None and bool(np.any(s.get("err"))),
+                       bool(s.get("markers")), len(s["x"])) for s in self.series),
+                self.logx, self.logy, tuple(self.vlines), self.x_label, self.y_label, id(self.theme))
+
+    @staticmethod
+    def _xy(s, logx, logy):
+        x = np.asarray(s["x"], float)
+        y = np.asarray(s["y"], float).copy()
+        if logy:
+            y[y <= 0] = np.nan
+        if logx:
+            x = np.where(x > 0, x, np.nan)
+        return x, y
+
     def _redraw(self, keep_view=False):
+        if keep_view and self._items and getattr(self, "_sig", None) == self._signature():
+            # the same curves with new numbers (a live update): change their data instead of rebuilding the plot
+            vr = self.pi.vb.viewRange()
+            for s, (item, band) in zip(self.series, self._items):
+                x, y = self._xy(s, self.logx, self.logy)
+                item.setData(x, y)
+                if band is not None:
+                    e = np.asarray(s["err"], float)
+                    lo, hi = y - e, y + e
+                    if self.logy:
+                        lo = np.where(lo > 0, lo, y * 0.05)
+                    band[0].setData(x, lo)
+                    band[1].setData(x, hi)
+            self.pi.vb.setRange(xRange=vr[0], yRange=vr[1], padding=0)
+            return
         t = self.theme
         vr = self.pi.vb.viewRange() if keep_view else None
         self.pi.clear()
@@ -282,14 +314,10 @@ class Chart(QWidget):
         self.pi.setLabel("left", self.y_label, color=t.text2)
         ymax = 0.0
         for s in self.series:
-            x = np.asarray(s["x"], float)
-            y = np.asarray(s["y"], float).copy()
-            if self.logy:
-                y[y <= 0] = np.nan
-            if self.logx:
-                x = np.where(x > 0, x, np.nan)
+            x, y = self._xy(s, self.logx, self.logy)
             pen = pg.mkPen(s["color"], width=2)
             err = s.get("err")
+            band = None
             if err is not None and np.any(err):
                 e = np.asarray(err, float)
                 lo, hi = y - e, y + e
@@ -299,14 +327,15 @@ class Chart(QWidget):
                 c2 = pg.PlotDataItem(x, hi, pen=None, connect="finite")
                 col = pg.mkColor(s["color"])
                 col.setAlpha(45)
-                band = pg.FillBetweenItem(c1, c2, brush=pg.mkBrush(col))
-                for it in (c1, c2, band):
+                fill = pg.FillBetweenItem(c1, c2, brush=pg.mkBrush(col))
+                for it in (c1, c2, fill):
                     self.pi.addItem(it)
+                band = (c1, c2)
             kw = {}
             if s.get("markers"):
                 kw = dict(symbol="o", symbolSize=8, symbolBrush=s["color"], symbolPen=pg.mkPen(t.surface, width=2))
             item = self.pi.plot(x, y, pen=pen, connect="finite", name=s["name"], **kw)
-            self._items.append(item)
+            self._items.append((item, band))
             if np.any(np.isfinite(y)):
                 ymax = max(ymax, float(np.nanmax(y)))
         for x, label in self.vlines:
@@ -330,6 +359,7 @@ class Chart(QWidget):
             self.pi.vb.setRange(xRange=vr[0], yRange=vr[1], padding=0)
         else:
             self.reset_zoom()
+        self._sig = self._signature()
 
     def reset_zoom(self):
         self.pi.vb.enableAutoRange()
@@ -351,6 +381,7 @@ class Chart(QWidget):
                     self.pi.vb.setYRange(0, top, padding=0.05)
 
     def _fill_table(self):
+        self._table_stale = False
         if not self.series:
             self.table.model_.set([], [])
             return
@@ -452,11 +483,18 @@ class Chart(QWidget):
 
     # ------------------------------------------------------------------ export
     def show_table(self, on: bool):
+        if on:
+            self._ensure_table()
         self.stack.setCurrentIndex(1 if on else 0)
         if self.act_table.isChecked() != on:
             self.act_table.setChecked(on)
 
+    def _ensure_table(self):
+        if getattr(self, "_table_stale", True):
+            self._fill_table()
+
     def copy_data(self):
+        self._ensure_table()
         QGuiApplication.clipboard().setText(self.table.model_.tsv())
 
     def save_csv(self, path=None):
@@ -464,6 +502,7 @@ class Chart(QWidget):
             path, _ = QFileDialog.getSaveFileName(self, "Save data", self._default_name() + ".csv", "CSV files (*.csv)")
         if not path:
             return
+        self._ensure_table()
         m = self.table.model_
         with open(path, "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)

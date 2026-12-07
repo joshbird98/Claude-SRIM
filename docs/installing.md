@@ -21,7 +21,7 @@ Copy it to the other computer by USB stick, OneDrive, email and so on.
    address bar and press Enter) and run:
 
     ```bash
-    pip install "strata_ions-0.4.0-py3-none-any.whl[gui]"
+    pip install "strata_ions-0.5.0-py3-none-any.whl[gui]"
     strata shortcut
     ```
 
@@ -43,7 +43,7 @@ By hand: install the newer wheel the same way. If it has the same version number
 already installed, add `--force-reinstall --no-deps`:
 
 ```bash
-pip install --force-reinstall --no-deps strata_ions-0.4.0-py3-none-any.whl
+pip install --force-reinstall --no-deps strata_ions-0.5.0-py3-none-any.whl
 ```
 
 ## Notes

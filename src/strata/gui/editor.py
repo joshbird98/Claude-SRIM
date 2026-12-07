@@ -317,7 +317,7 @@ class LayerEditor(QWidget):
             self._render_elements()
 
     def summary(self) -> tuple:
-        """(big, small) text for the target box: 'Si', '2.33 g/cm³ · thick enough to stop the ions'."""
+        """(big, small) text for the target box: 'Si', '2.33 g/cm³ · bulk' ('auto': thick enough to stop the ions)."""
         if not self.layers:
             return "No target", "add a layer"
         names = [L["name"] or self.formula(i) for i, L in enumerate(self.layers)]
@@ -330,7 +330,7 @@ class LayerEditor(QWidget):
                 except Exception:
                     d = None
             th = L["thickness"].strip()
-            depth = "thick enough to stop the ions" if th.lower() == "auto" else th
+            depth = "bulk" if th.lower() == "auto" else th
             dens = f"{d:.3g} g/cm³" if d else "density needed"
             return names[0], f"{dens} · {depth}"
         tops = [f"{L['thickness'].strip()}" for L in self.layers[:-1]]

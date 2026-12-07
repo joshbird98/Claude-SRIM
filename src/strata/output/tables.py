@@ -102,6 +102,9 @@ def write_csv(res, outdir, fluence_cm2=None) -> list:
     return written
 
 
+XLSX_MAX_IONS = 50_000
+
+
 def write_xlsx(res, path, fluence_cm2=None):
     """Excel workbook: summary, profile table with native charts, ion list."""
     import xlsxwriter
@@ -207,12 +210,12 @@ def write_xlsx(res, path, fluence_cm2=None):
     for j, h in enumerate(head):
         wi.write(0, j, h, bold)
     rec = res.data.ion_rec
-    nmax = min(len(rec), 200000)
+    nmax = min(len(rec), XLSX_MAX_IONS)  # Excel writing costs ~4 µs a cell: 200,000 ions took seconds
     for i in range(nmax):
         r = rec[i]
         wi.write_row(i + 1, 0, [i + 1, int(r[7]), float(r[0]), float(r[1]), float(r[2]), float(r[3])])
     if len(rec) > nmax:
-        wi.write(nmax + 2, 0, f"(first {nmax} of {len(rec)} ions shown; see ions.csv for all)")
+        wi.write(nmax + 2, 0, f"(the first {nmax:,} of {len(rec):,} ions; ions.csv has them all)")
     wb.close()
 
 

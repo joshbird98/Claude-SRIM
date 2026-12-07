@@ -12,6 +12,13 @@ import sys
 
 def main(argv=None) -> int:
     argv = list(sys.argv if argv is None else argv)
+    from .. import diagnostics as D
+
+    if "--profile" in argv[1:]:
+        if not D.recording:  # record from the very start: a new process with recording on
+            return D.relaunch_recording(argv[1:])
+        argv = [a for a in argv if a != "--profile"]
+    D.mark("gui: main()")
     try:
         from PySide6.QtWidgets import QApplication
     except ImportError:
@@ -32,16 +39,28 @@ def main(argv=None) -> int:
     from .. import updates
 
     updates.cleanup_old_launchers()  # left behind by an update while they were running
+    D.mark("gui: Qt loaded")
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("STRATA")
     app.setOrganizationName("STRATA")
     app.setApplicationDisplayName("STRATA")
     app.setStyle("Fusion")
+    D.mark("gui: QApplication ready")
 
     from .window import MainWindow, install_excepthook
 
+    D.mark("gui: window code loaded")
     path = next((a for a in argv[1:] if not a.startswith("-")), None)
     win = MainWindow(path)
+    D.mark("gui: window built")
     install_excepthook(win)
     win.show()
-    return app.exec()
+    D.mark("gui: window shown")
+    code = D.run_event_loop(app)
+    if D.recording:  # the report, once the window has closed
+        try:
+            out = win.saved_report or D.write_report()
+            print(f"Performance report: {out}")
+        except Exception as e:
+            print(f"Could not write the performance report: {e}", file=sys.stderr)
+    return code

@@ -571,7 +571,7 @@ class LibraryTab(QWidget):
             self.count.setText("no runs" if not q else "nothing matches")
         else:
             self.count.setText(f"{len(es)} run{'s' if len(es) != 1 else ''}")
-        widths = [240, 108, 46, 70, 150, 52, 64, 66, 66, 80, 90, 120, 180]
+        widths = [220, 104, 44, 68, 140, 50, 64, 64, 64, 76, 90, 120, 170]
         for c, w in enumerate(widths):
             if self.table.columnWidth(c) < 40 or not getattr(self, "_sized", False):
                 self.table.setColumnWidth(c, w)

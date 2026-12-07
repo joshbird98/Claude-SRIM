@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QProgressBar, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from .. import diagnostics as D
 from .. import updates
 
 
@@ -41,8 +42,9 @@ class UpdateWorker(QObject):
 
         def work():
             try:
-                self.source = updates.detect_source()
-                info = updates.check(interactive=interactive, source=self.source)
+                with D.span("update: check"):
+                    self.source = updates.detect_source()
+                    info = updates.check(interactive=interactive, source=self.source)
             except Exception as e:  # a failed check must never disturb the app
                 info = updates.UpdateInfo("none", "", error=str(e))
             self.info = info

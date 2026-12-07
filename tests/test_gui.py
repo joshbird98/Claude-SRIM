@@ -97,10 +97,11 @@ def test_run_from_the_window(app, tmp_path, quiet_dialogs):
     w.editor.notes.setPlainText("a note")
     w.editor.fluence.setText("1e14")
     w.run()
-    _wait(app, lambda: not w.worker.busy())
-    app.processEvents()
+    _wait(app, lambda: not w.worker.busy() and not w.worker.saving())
+    _wait(app, lambda: w.last_saved is not None)  # the files are written after the results are shown
     assert w.last_res is not None and w.last_res.n_ions == 300
     saved = w.last_saved
+    assert "Saved in the library" in w.results.subheading.text() and w.a_report.isEnabled()
     assert saved is not None and (saved / "report.html").exists() and (saved / L.RAW).exists()
     assert saved.parent.name == "First tests" and saved.parent.parent.name == "Test project"
     assert L.read_json(saved / L.RUN_META)["notes"] == "a note"
@@ -137,7 +138,7 @@ def test_molecule_from_the_window(app, quiet_dialogs):
     app.processEvents()
     assert "8.6" in w.editor.species_info.text() and not w.editor.mass.isEnabled()
     w.run()
-    _wait(app, lambda: not w.worker.busy())
+    _wait(app, lambda: not w.worker.busy() and not w.worker.saving())
     app.processEvents()
     assert isinstance(w.last_res, MolecularResults) and w.last_res.n_molecules == 200
     for i in range(w.results.view.count()):
@@ -146,6 +147,7 @@ def test_molecule_from_the_window(app, quiet_dialogs):
         assert w.results.chart.series, w.results.view.itemData(i)
     w.results.tabs.setCurrentIndex(2)
     app.processEvents()
+    _wait(app, lambda: w.last_saved is not None)
     w.open_run_folder(w.last_saved)
     assert isinstance(w.last_res, MolecularResults) and w.last_res.n_molecules == 200
     assert not quiet_dialogs
@@ -189,7 +191,7 @@ def test_library_compare(app, quiet_dialogs):
         w.editor.project.setCurrentText("Compare")
         w.editor.experiment.setCurrentText("Energies")
         w.run()
-        _wait(app, lambda: not w.worker.busy())
+        _wait(app, lambda: not w.worker.busy() and not w.worker.saving())
         app.processEvents()
     tab: LibraryTab = w.library
     tab._scope = ("experiment", "Compare", "Energies")
@@ -405,7 +407,8 @@ def test_estimate_and_changed_setup(app, quiet_dialogs):
     w = MainWindow()
     assert w._batch is None and w._library is None and w._stopping is None  # built when first opened
     w.new_job()
-    _wait(app, lambda: w._last_preview is not None and not w.preview.busy())
+    _wait(app, lambda: w._last_preview is not None and not w.preview.busy() and w.preview.charts)
+    app.processEvents()
     assert "Rp" in w.card.answer.big.text() and w.results.heading.text().startswith("Estimate")
     first = w._last_preview
     w.editor.energy.setValue(20)
@@ -413,7 +416,7 @@ def test_estimate_and_changed_setup(app, quiet_dialogs):
     assert w._last_preview[0].job.ion.energy_keV == 20
     w.editor.ions.setValue(300)
     w.run()
-    _wait(app, lambda: not w.worker.busy())
+    _wait(app, lambda: not w.worker.busy() and not w.worker.saving())
     app.processEvents()
     assert w._shown == "run" and w.results.stale.isHidden()
     w.editor.energy.setValue(25)
@@ -476,7 +479,8 @@ def test_loaded_job_updates_the_setup_bar(app, tmp_path, quiet_dialogs):
                    '[[target]]\nname = "Si"\nthickness = "auto"\nelements = [{element = "Si"}]\n', encoding="utf-8")
     w.open_path(job)
     assert w.card.target.big.text().replace("₂", "2") == "SiO2 / Si"
-    assert w.card.ion.big.text() == "P"
+    assert w.card.chip.text == "P" and w.card.ion.big.text() == "Phosphorus"  # the symbol on its cell, the name
+    assert len(w.card.stack.layers) == 2 and w.card.stack.layers[1][1] is None  # a film on a substrate
     w.show_page("Stopping powers")
     w.new_job()  # back to B into Si, with the stopping page on show
     assert w.stopping.layer.count() == 1 and "Si" in w.stopping.layer.itemText(0)
@@ -504,4 +508,26 @@ def test_click_that_closes_a_picker_does_not_reopen_it(app):
     w.card.target.click()
     assert w.card._target_picker.isVisible()  # another box opens at once
     w.card._target_picker.hide()
+    w.close()
+
+
+def test_rail_and_ion_box(app):
+    from strata.gui.setup_card import ion_parts
+    from strata.gui.window import MainWindow
+
+    assert ion_parts("10B", 20, 0) == {"chip": "¹⁰B", "z": 5, "number": "5", "error": False, "name": "Boron-10",
+                                       "detail": "10.01 u"}
+    mol = ion_parts("N2", 10, 0)
+    assert mol["chip"] == "N₂" and mol["z"] == 7 and mol["name"] == "Molecule" and mol["detail"] == "2 N at 5 keV"
+    bad = ion_parts("Qq", 10, 0)
+    assert bad["error"] and bad["z"] == 0
+
+    w = MainWindow()
+    w.page_bar.buttons[3].click()  # Library: the whole window
+    assert w.page_bar.currentIndex() == 3 and w.stack.currentIndex() == 3 and w.card.isHidden()
+    w.page_bar.buttons[0].click()
+    assert w.stack.currentIndex() == 0 and not w.card.isHidden()
+    w.show_page("Stopping powers")
+    assert w.page_bar.buttons[2].isChecked() and w._stopping is not None
+    assert w.results.tabs.cornerWidget() is not None  # Report, Folder, Export, Save beside the result tabs
     w.close()

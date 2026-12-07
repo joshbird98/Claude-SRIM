@@ -35,10 +35,18 @@ pinned icon share one taskbar button. Run `strata shortcut` again if you reinsta
 Python, and `strata shortcut --remove` to take it away. **Help › Add STRATA to the Start menu**
 in the app does the same. (A proper installer is planned; see the [plan](plan.md).)
 
-The window opens in about half a second. The simulation engine loads in the background while
-you set up the run, which takes a second or two; until then the estimate box says *starting the
-engine*. The first start after installing or updating also compiles the engine, which takes
-about a minute, and after that the compiled engine is cached.
+The window opens in about half a second. The simulation engine and the chart library load in the
+background while you set up the run, which takes a second or two; until then the estimate box
+says *starting the engine*. The first start after installing or updating also compiles the
+engine, which takes about a minute, and after that the compiled engine is cached.
+
+## Finding your way around
+
+The pages are down the left edge: **Results**, **Batch**, **Stopping** (stopping powers),
+**Library** and **Log** (Ctrl+1 to Ctrl+5). The setup bar along the top belongs to the first
+three; the Library and Log pages use the whole window. Anything with a border or a ▾ is
+clickable: the ion and target boxes open pop-ups, and buttons such as *More settings* open
+panels.
 
 ## The setup bar
 
@@ -46,11 +54,13 @@ The bar at the top of the window reads as a sentence: *ion* at *energy* into *ta
 it, the **estimate** gives the range of that setup as you type, and **Run** does the full
 calculation.
 
-**Ion.** Click the ion box to open the periodic table, then click an element, or type a
-symbol, a name or an isotope (`B`, `boron`, `10B`, `Si-28`) and press Enter. You can also start
-typing as soon as the ion box has the focus. Hover over an element for its mass, density and
-natural isotopes, and right-click it to choose one of the isotopes. `D` and `T` stand for
-deuterium and tritium. Your recent ions sit along the bottom, and Esc closes the table.
+**Ion.** The ion box shows the ion as a periodic-table cell, coloured by its element family,
+with its name and mass beside it. Click it to open the periodic table, then click an element,
+or type a symbol, a name or an isotope (`B`, `boron`, `10B`, `Si-28`) and press Enter. You can
+also start typing as soon as the ion box has the focus. Hover over an element for its mass,
+density and natural isotopes, and right-click it to choose one of the isotopes. `D` and `T`
+stand for deuterium and tritium. Your recent ions sit along the bottom, and Esc closes the
+table.
 
 A molecule works too: type `N2`, `15N2`, `13CO2`, `BF2` or `C2N3`. The ion box then shows what
 each atom gets (*2 N at 5 keV* for N₂ at 10 keV). See [Molecular ions](molecules.md) for how
@@ -61,8 +71,10 @@ molecules are simulated.
 **Energy** is in keV. Type a number, or use the arrow keys or the mouse wheel. For a molecule
 it is the energy of the whole molecule.
 
-**Target.** Click the target box to edit the layers. They are listed from the surface down
-along the top of the pop-up; click one to edit it.
+**Target.** The target box shows a small cross-section of the layers, surface at the top, in
+the colours of their elements (*bulk* means the last layer is thick enough to stop the ions).
+Click it to edit the layers. They are listed from the surface down along the top of the pop-up;
+click one to edit it.
 
 - Pick a common material from the list on the left (semiconductors, oxides and nitrides,
   metals, polymers), or type a formula: `Si`, `SiO2`, `Al2O3`, or `28Si` for an isotope.
@@ -81,7 +93,8 @@ along the top of the pop-up; click one to edit it.
 
 **The estimate.** Each time you change the setup, STRATA runs 2,000 ions in the background,
 which takes a fraction of a second, and shows the projected range and straggling, the peak
-depth, the lateral range, the share of ions backscattered and the vacancies per ion. The
+depth, the lateral range, the share of ions backscattered and the vacancies per ion, with a
+small picture of the ion distribution (left is the surface). The
 Results page shows the same estimate with the ion distribution until you press Run. An
 estimate is never saved, and it has a few per cent of statistical scatter, so use Run for
 numbers you will keep. For a molecule it gives the range of each kind of atom and how far
@@ -129,6 +142,9 @@ and the app reopens where you left off.
 Press **Run** (F5). It turns into **Stop** (Shift+F5), which ends the run early and keeps the
 ions finished so far. The Results page updates as the ions finish: range statistics, damage
 and the ion distribution build up live, and the status bar shows the speed and the time left.
+The results appear the moment the last ion is done. The run's files are then written in the
+background (the page says *Saving in the library…*, then where they went), and you can look at
+the results, change the setup or start the next run meanwhile.
 
 When the run finishes:
 
@@ -139,7 +155,9 @@ When the run finishes:
   tails, or *Statistical error* to shade one standard error of the Monte Carlo estimate.
 - **Ion positions** shows where each ion stopped, from the side or along the beam.
 - **Report** opens the run's [HTML report](batch.md#the-single-run-report) in your browser,
-  **Folder** opens the folder with all its files, and **Export…** copies them elsewhere.
+  **Folder** opens the folder with all its files, and **Export…** copies them elsewhere. These
+  buttons sit at the right of the Results page's tabs; Report and Folder work once the files are
+  saved.
 
 ![The Results page after a full-cascade run of P into SiO2 on Si](images/gui-summary.png)
 
@@ -211,6 +229,26 @@ program while it runs, which is why the restart does the installing. With *Later
 installs when you next close STRATA.) **What's new** lists the changes; **Not now** hides the
 bar until tomorrow. *Help → Check for updates* checks straight away and holds the update
 settings. See [Updating STRATA](updating.md).
+
+## If it is slow: a performance report
+
+If STRATA starts slowly, or the window stops responding for a while, record a performance
+report and send it with a description of what you were doing:
+
+1. Choose **Help › Record a performance report…** (STRATA restarts so that start-up is
+   recorded too), or run `strata gui --profile` from a terminal.
+2. Use STRATA as usual for a few minutes: wait for an estimate, do a run or two, and whatever
+   was slow before. A red *Recording a performance report* note in the status bar shows that
+   it is on.
+3. Close STRATA. The report is saved as a text file (in your local application data folder, in
+   *STRATA\Performance reports* on Windows), and STRATA shows you where.
+
+The report lists how long each part of start-up took, every freeze with what the program was
+doing at the time, the slowest steps (simulating, saving each kind of file, drawing the
+results), where each thread spent its time, which imports were slow, and facts about the
+computer (processor, memory, screen, versions, and the folders STRATA and its library are in).
+It contains no results and no file contents, and it stays on your computer unless you send it.
+Even without recording, any freeze of half a second or more is noted on the Log page.
 
 ## Keyboard
 

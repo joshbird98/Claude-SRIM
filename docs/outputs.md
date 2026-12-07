@@ -8,7 +8,7 @@ Every run writes into its output folder:
 | `profiles.csv` | Depth profiles (one row per depth interval) with one-standard-error columns |
 | `ions.csv` | Final position, energy and direction of every ion |
 | `sputtered.csv` | Every sputtered atom (monolayer/full modes) |
-| `results.xlsx` | Summary sheet, profile table, native Excel charts, ion list |
+| `results.xlsx` | Summary sheet, profile table, native Excel charts, and the first 50,000 ions (`ions.csv` has every ion) |
 | `results.h5` | HDF5 archive with all of the above (optional) |
 | `srim/` | SRIM-format text files (below) |
 | `job.toml` | The exact job that produced these results; re-running it reproduces them |

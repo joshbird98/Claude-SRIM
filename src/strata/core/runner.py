@@ -9,10 +9,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from .. import diagnostics as D
 from . import kernel as K
 from .prepare import Prepared
 
 _compile_lock = threading.Lock()
+
 _compiled = False
 
 
@@ -194,9 +196,10 @@ def run_prepared(prep: Prepared, progress=None, stop_event=None, live=None) -> R
                     progress(done[0], n, time.time() - t0)
         return tally, tally_sq, scal, sput_buf[: sput_n[0]].copy(), n_chunks, tot_sq, scal_sq
 
-    with ThreadPoolExecutor(max_workers=threads) as ex:
-        futs = [ex.submit(worker) for _ in range(threads)]
-        parts = [f.result() for f in futs]
+    with D.span("run: kernel", ions=n, threads=threads):
+        with ThreadPoolExecutor(max_workers=threads, thread_name_prefix="strata-sim") as ex:
+            futs = [ex.submit(worker) for _ in range(threads)]
+            parts = [f.result() for f in futs]
 
     for tally, tally_sq, scal, sput, nc, tot_sq, scal_sq in parts:
         data.tally += tally

@@ -271,3 +271,76 @@ def hbox(*widgets, stretch_last=False, spacing=6, margins=(0, 0, 0, 0)):
     if stretch_last:
         lay.addStretch(1)
     return w
+
+
+class NavRail(QFrame):
+    """The app's pages down the left edge, an icon and a name each (the same interface as a QTabBar's
+    currentIndex / setCurrentIndex / currentChanged, which the window uses)."""
+
+    currentChanged = Signal(int)
+
+    def __init__(self, pages, parent=None):
+        from PySide6.QtWidgets import QButtonGroup
+
+        super().__init__(parent)
+        self.setObjectName("Rail")
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(6, 10, 6, 10)
+        lay.setSpacing(4)
+        self.buttons = []
+        for i, (label, tip) in enumerate(pages):
+            b = QToolButton(objectName="RailButton")
+            b.setText(label)
+            b.setToolTip(tip)
+            b.setCheckable(True)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            b.setIconSize(QSize(22, 22))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            b.setFixedHeight(56)
+            self._group.addButton(b, i)
+            lay.addWidget(b)
+            self.buttons.append(b)
+        lay.addStretch(1)
+        self.buttons[0].setChecked(True)
+        self._group.idToggled.connect(lambda i, on: on and self.currentChanged.emit(i))
+        self.setFixedWidth(82)
+
+    def currentIndex(self) -> int:  # noqa: N802 (Qt-style, like QTabBar)
+        return self._group.checkedId()
+
+    def setCurrentIndex(self, i: int):  # noqa: N802
+        if 0 <= i < len(self.buttons):
+            self.buttons[i].setChecked(True)
+
+    def set_icons(self, icons):
+        for b, ic in zip(self.buttons, icons):
+            b.setIcon(ic)
+
+
+class _PageLayout(QVBoxLayout):
+    """Holds a page in a scroll area. A word-wrapped label gives a layout 'height for width', and Qt then sizes
+    a scroll area's page by it rather than by the window: pages were taller than the window (the batch chart
+    below the fold) or, in a short window, shorter than they can be, so their parts overlapped. Without it the
+    page fills the window and scrolls only below its minimum height."""
+
+    def hasHeightForWidth(self):  # noqa: N802 (Qt API)
+        return False
+
+
+def scrolled_page(w):
+    """A QScrollArea showing ``w``: it fills the window, and scrolls when the window is too small for it."""
+    from PySide6.QtWidgets import QScrollArea
+
+    sa = QScrollArea()
+    sa.setWidgetResizable(True)
+    sa.setFrameShape(QScrollArea.Shape.NoFrame)
+    sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    holder = QWidget()
+    lay = _PageLayout(holder)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.addWidget(w)
+    sa.setWidget(holder)
+    return sa

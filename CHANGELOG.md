@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0 – 2026-12-07
+
+- **No more hanging after a run.** The results appear the moment the last ion is done; the
+  files are written afterwards, in the background, while you look at the results or start the
+  next run. Before, every file was written first, and big runs could leave the window "Not
+  responding" for seconds.
+- **Smoother while running.** Live updates redraw only what changed and slow down for big
+  runs; the chart library loads in the background at start-up; the app's own long-lived
+  objects are kept out of Python's garbage collector, which used to pause everything for a
+  tenth of a second or more at a time.
+- **Performance reports.** *Help › Record a performance report…* (or `strata gui --profile`)
+  writes a text file of how long start-up and each step took and where the window froze, to
+  send when something is slow. Freezes of half a second or more are noted on the Log page.
+- **Easier to find your way.** The pages are down the left edge with icons; the result tabs,
+  buttons and the setup bar's own buttons look clickable; the ion box shows the ion as a
+  periodic-table cell with its name, the target box a cross-section of the layers, and the
+  estimate a picture of the ion distribution.
+- `results.xlsx` lists the first 50,000 ions (all of them are in `ions.csv`): writing 200,000
+  rows into Excel took several seconds.
+- Fixed: the first estimate could fail to appear until the setup was changed; the Results page
+  could draw its parts on top of each other in a short window; the start-up estimate's chart
+  froze the window while the chart library loaded.
+
 ## 0.4.0 – 2026-12-07
 
 - **A simpler, faster desktop app.** The window opens in about half a second. A setup bar

@@ -88,6 +88,8 @@ results there.
 
 Opens the [desktop app](gui.md), optionally with a job file: `strata gui b50.toml`. It needs the
 GUI packages (`pip install -e ".[gui]"`). `strata-gui` does the same without a console window.
+With `--profile` it records a [performance report](gui.md#if-it-is-slow-a-performance-report)
+while you use it and prints where the report went when you close it.
 
 ## `strata shortcut`
 

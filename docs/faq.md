@@ -25,3 +25,11 @@ are not reproduced.
 **Where does it put the compiled code cache?**
 Numba caches the compiled kernel next to the package, or in the folder named by the
 `NUMBA_CACHE_DIR` environment variable.
+
+**STRATA is slow to start, or the window freezes. What can I do?**
+Record a performance report: **Help › Record a performance report…** in the app (STRATA
+restarts and starts recording), or `strata gui --profile` from a terminal. Use STRATA as usual
+for a few minutes, then close it. The report is a text file that says how long start-up took,
+where any freezes happened and which steps were slow; attach it to an issue or a message. It
+stays on your computer unless you send it. Freezes of half a second or more are also noted on
+the Log page as they happen. See [Desktop app](gui.md#if-it-is-slow-a-performance-report).

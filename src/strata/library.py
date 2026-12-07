@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from . import diagnostics as D
+
 FORMAT = 1
 RUN_META = "strata_run.json"
 PROJECT_META = "strata_project.json"
@@ -275,6 +277,7 @@ class Library:
         self.deleted: list = []
 
     # ------------------------------------------------------------------ reading
+    @D.span("library: scan")
     def scan(self, entries: bool = True) -> "Library":
         """Read the library. entries=False reads only the projects and experiments (fast, for menus)."""
         self.projects = []

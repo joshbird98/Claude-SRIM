@@ -2,6 +2,10 @@
 
 The simulation kernel releases Python's lock while it works, so the interface keeps
 running smoothly even with every core busy. Signals carry results back to the window.
+
+A run hands its results over the moment the last ion is done (``computed``); its files
+are then written by a separate saving thread (``saved``), so the results appear at once
+and the next run can start while the last one is still being filed.
 """
 
 from __future__ import annotations
@@ -12,11 +16,15 @@ import traceback
 
 from PySide6.QtCore import QObject, Signal
 
+from .. import diagnostics as D
+
 
 class RunWorker(QObject):
     status = Signal(str)
     progress = Signal(int, int, float)  # ions done, total, seconds
-    finished = Signal(object, object)  # Results, folder saved to (or None)
+    computed = Signal(object)  # Results, as soon as the simulation ends (before any file is written)
+    saved = Signal(object, object, str)  # Results, folder, "library" or "export": the files are written
+    save_failed = Signal(object, str, str)  # Results, error, "library" or "export"
     failed = Signal(str)
 
     def __init__(self, parent=None):
@@ -24,19 +32,38 @@ class RunWorker(QObject):
         self.stop_event = threading.Event()
         self.live = None
         self._thread = None
+        self._savers = []
+        self._drawn = threading.Event()
         self._last = 0.0
 
+    def results_drawn(self):
+        """The window has drawn the results: writing the files can start without slowing that down."""
+        self._drawn.set()
+
     def busy(self) -> bool:
+        """A simulation is running (files still being written do not count)."""
         return self._thread is not None and self._thread.is_alive()
+
+    def saving(self) -> bool:
+        self._savers = [t for t in self._savers if t.is_alive()]
+        return bool(self._savers)
+
+    def wait_saved(self, timeout: float = 120.0) -> bool:
+        """Wait for files still being written (before quitting). False if they are not done in time."""
+        end = time.monotonic() + timeout
+        for t in list(self._savers):
+            t.join(max(0.0, end - time.monotonic()))
+        return not self.saving()
 
     def start(self, job, save_dir=None, formats=(), fluence=None, meta=None):
         """meta: dict(project, experiment, label, notes, tags) to file the run in the library."""
         from ..core.runner import LiveTally
 
         self.stop_event.clear()
+        self._drawn.clear()
         self.live = LiveTally()
         self._thread = threading.Thread(target=self._work, args=(job, save_dir, list(formats), fluence, meta),
-                                        daemon=True)
+                                        daemon=True, name="strata-run")
         self._thread.start()
 
     def stop(self):
@@ -56,32 +83,56 @@ class RunWorker(QObject):
 
             self.status.emit("Preparing…" if runner._compiled else
                              "Starting the simulation engine (the very first run compiles it, which can take a minute)…")
-            if job.ion.is_molecule:
-                from ..molecule import run_molecular
+            with D.span("run: simulate", ions=job.simulation.ions, mode=job.simulation.mode):
+                if job.ion.is_molecule:
+                    from ..molecule import run_molecular
 
-                res = run_molecular(job, progress=self._progress, stop_event=self.stop_event, live=self.live)
-            else:
-                res = Results(runner.run_prepared(prepare(job), progress=self._progress, stop_event=self.stop_event,
-                                                  live=self.live))
-            saved = None
-            if save_dir and res.n_ions > 0:
-                self.status.emit("Saving files…")
-                if meta is not None:
-                    from ..library import save_run
-
-                    save_run(res, save_dir, formats, fluence, **meta)
+                    res = run_molecular(job, progress=self._progress, stop_event=self.stop_event, live=self.live)
                 else:
-                    from ..output import write_outputs
-
-                    write_outputs(res, save_dir, formats, fluence)
-                saved = str(save_dir)
-            elif save_dir and res.n_ions == 0:
-                import shutil
-
-                shutil.rmtree(save_dir, ignore_errors=True)  # stopped before any ion finished
-            self.finished.emit(res, saved)
+                    with D.span("run: prepare"):
+                        prep = prepare(job)
+                    raw = runner.run_prepared(prep, progress=self._progress, stop_event=self.stop_event, live=self.live)
+                    with D.span("run: collect results"):
+                        res = Results(raw)
         except Exception:
             self.failed.emit(traceback.format_exc())
+            if save_dir:
+                import shutil
+
+                shutil.rmtree(save_dir, ignore_errors=True)
+            return
+        self.computed.emit(res)
+        if save_dir and res.n_ions > 0:
+            self._drawn.wait(3.0)  # let the window draw the results first
+            self.save(res, save_dir, formats, fluence, meta)
+        elif save_dir:
+            import shutil
+
+            shutil.rmtree(save_dir, ignore_errors=True)  # stopped before any ion finished
+
+    def save(self, res, folder, formats, fluence, meta=None, kind="library"):
+        """Write a finished run's files in the background: into the library (meta = project, experiment,
+        label, notes, tags) or, with meta None, as a plain export. Emits saved or save_failed."""
+
+        def work():
+            try:
+                with D.span(f"save: {kind}", formats=",".join(formats)):
+                    if meta is not None:
+                        from ..library import save_run
+
+                        save_run(res, folder, formats, fluence, **meta)
+                    else:
+                        from ..output import write_outputs
+
+                        write_outputs(res, folder, formats, fluence)
+            except Exception:
+                self.save_failed.emit(res, traceback.format_exc(), kind)
+            else:
+                self.saved.emit(res, str(folder), kind)
+
+        t = threading.Thread(target=work, daemon=True, name="strata-save")
+        self._savers.append(t)
+        t.start()
 
 
 class BatchWorker(QObject):
@@ -105,7 +156,7 @@ class BatchWorker(QObject):
     def start(self, source: dict, outdir, formats, fluence=None, meta=None):
         self.stop_event.clear()
         self._thread = threading.Thread(target=self._work, args=(source, outdir, list(formats), fluence, meta),
-                                        daemon=True)
+                                        daemon=True, name="strata-batch")
         self._thread.start()
 
     def stop(self):

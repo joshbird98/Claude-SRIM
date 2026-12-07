@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -13,10 +14,11 @@ from PySide6.QtCore import QByteArray, QSettings, QSignalBlocker, Qt, QTimer, QU
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-    QScrollArea, QSplitter, QStackedWidget, QTabBar, QToolButton, QVBoxLayout, QWidget,
+    QScrollArea, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from .. import __version__
+from .. import diagnostics as D
 from .. import library as L
 from .. import updates
 from . import icons
@@ -26,6 +28,7 @@ from .results_view import ResultsView
 from .setup_card import SetupCard
 from .theme import DARK, LIGHT, palette, stylesheet, system_prefers_dark
 from .update_ui import UpdateBar, UpdateDialog, UpdateWorker, show_notes
+from .widgets import NavRail, scrolled_page
 from .worker import BatchWorker, RunWorker
 
 # The Batch, Stopping powers and Library pages (and the charting library) are built the first
@@ -90,15 +93,6 @@ def write_job_file(path: Path, data: dict, sweep: dict = None):
     write_job_dict(path, data, sweep)
 
 
-class _PageLayout(QVBoxLayout):
-    """Holds a page in a scroll area. A word-wrapped label gives a layout 'height for width', and Qt then makes a
-    scroll area's page as tall as it would like to be rather than as tall as the window: the batch chart sat below
-    the fold even in a tall window. Without it the page fills the window and scrolls only below its minimum."""
-
-    def hasHeightForWidth(self):  # noqa: N802 (Qt API)
-        return False
-
-
 class MainWindow(QMainWindow):
     PAGES = ["Results", "Batch", "Stopping powers", "Library", "Log"]
 
@@ -142,24 +136,20 @@ class MainWindow(QMainWindow):
         self.log = QPlainTextEdit(objectName="Log")
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(5000)
-        self.page_bar = QTabBar(objectName="Pages")
-        self.page_bar.setDrawBase(False)
-        self.page_bar.setExpanding(False)
-        for name in self.PAGES:
-            self.page_bar.addTab(name)
+        self.page_bar = NavRail([
+            ("Results", "The estimate as you set up, then the run's results (Ctrl+1)"),
+            ("Batch", "Run the setup for a list of energies, ions or other values (Ctrl+2)"),
+            ("Stopping", "Stopping powers of the ion in the target's layers, like SRIM's SR Module (Ctrl+3)"),
+            ("Library", "Every run and batch, filed by project and experiment (Ctrl+4)"),
+            ("Log", "What STRATA has done, where files went, and any errors (Ctrl+5)"),
+        ])
         self.stack = QStackedWidget()
         for w in (self.results, QWidget(), QWidget(), QWidget(), self.log):
             self.stack.addWidget(w)
-        self.page_row = QHBoxLayout()
-        self.page_row.setContentsMargins(8, 2, 8, 0)
-        self.page_row.setSpacing(2)
-        self.page_row.addWidget(self.page_bar)
-        self.page_row.addStretch(1)
         content = QWidget()
         cl = QVBoxLayout(content)
-        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setContentsMargins(0, 4, 0, 0)
         cl.setSpacing(2)
-        cl.addLayout(self.page_row)
         cl.addWidget(self.stack, 1)
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.addWidget(content)
@@ -169,9 +159,14 @@ class MainWindow(QMainWindow):
         self.split.setChildrenCollapsible(False)
         self.update_bar = UpdateBar()
         central = QWidget()
-        v = QVBoxLayout(central)
+        outer = QHBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(self.page_bar)  # the pages, down the left edge
+        v = QVBoxLayout()
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
+        outer.addLayout(v, 1)
         top = QVBoxLayout()
         top.setContentsMargins(10, 8, 10, 4)
         top.setSpacing(6)
@@ -184,12 +179,15 @@ class MainWindow(QMainWindow):
         self.preview.ready.connect(self._preview_ready)
         self.preview.failed.connect(self._preview_failed)
         self.preview.state.connect(self._preview_state)
+        self.preview.charts_ready.connect(self._charts_ready)
 
         # ---- workers
         self.worker = RunWorker(self)
         self.worker.status.connect(self._status)
         self.worker.progress.connect(self._progress)
-        self.worker.finished.connect(self._run_finished)
+        self.worker.computed.connect(self._run_computed)
+        self.worker.saved.connect(self._run_saved)
+        self.worker.save_failed.connect(self._save_failed)
         self.worker.failed.connect(self._run_failed)
         self.bworker = BatchWorker(self)
         self.bworker.status.connect(self._status)
@@ -222,6 +220,11 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(4000, self.check_updates_quietly)
             self.update_timer.start()
         QTimer.singleShot(1000, self._report_last_update)
+        self.saved_report = None  # the performance report written when this window closed (recording only)
+        self._heart = QTimer(self)  # tells the freeze watchdog that the window is answering
+        self._heart.setInterval(50)
+        self._heart.timeout.connect(self._heartbeat)
+        self._heart_n = 0
 
         self._make_actions()
         self._make_menus()
@@ -251,16 +254,7 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _scrolled(w):
         """A page that scrolls when the window is too small for it (laptop screens), and fills it otherwise."""
-        sa = QScrollArea()
-        sa.setWidgetResizable(True)
-        sa.setFrameShape(QScrollArea.Shape.NoFrame)
-        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        holder = QWidget()
-        lay = _PageLayout(holder)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(w)
-        sa.setWidget(holder)
-        return sa
+        return scrolled_page(w)
 
     def _install_page(self, i, w):
         old = self.stack.widget(i)
@@ -339,11 +333,19 @@ class MainWindow(QMainWindow):
         wide = name in ("Library", "Log")  # these pages get the whole window
         self.card.setVisible(not wide)
         self.drawer.setVisible(not wide and self.card.more.isChecked())
-        for b in self.result_buttons:
-            b.setVisible(name == "Results")
 
     def _after_show(self):
         """What can wait until the window is on screen: the library's projects and the engine."""
+        D.mark("gui: first events handled")
+        self._heart.start()
+        D.beat()
+        D.start_watchdog()
+        try:
+            scr = self.screen()
+            D.note("screen", f"{scr.size().width()}x{scr.size().height()} at {scr.devicePixelRatio():g}x scaling, "
+                             f"window {self.width()}x{self.height()}")
+        except Exception:
+            pass
         try:
             if self._library is None:
                 self.lib.root = L.library_root()
@@ -351,6 +353,8 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self._library_changed()
+        root = str(self.lib.root)
+        D.note("library_folder", root + (" (synced by OneDrive)" if "onedrive" in root.lower() else ""))
         self.preview.start_engine()
         self._setup_changed()
 
@@ -385,11 +389,20 @@ class MainWindow(QMainWindow):
             self.preview.request(d)
 
     def _preview_ready(self, res, seconds):
+        if self._last_preview is None:
+            D.mark("estimate: first shown", seconds=round(seconds, 3))
         self._last_preview = (res, seconds)
         self.card.answer.show_results(res, seconds)
         if self._shown != "run" and not self.worker.busy():
-            self.results.show_preview(res, seconds, int(self.editor.ions.value()), self.editor.mode.currentText())
             self._shown = "preview"
+            if self.preview.charts:
+                self.results.show_preview(res, seconds, int(self.editor.ions.value()), self.editor.mode.currentText())
+            # else: the chart library is still loading in the background; _charts_ready draws it
+
+    def _charts_ready(self):
+        if self._shown == "preview" and self._last_preview is not None and not self.worker.busy():
+            self.results.show_preview(*self._last_preview, int(self.editor.ions.value()),
+                                      self.editor.mode.currentText())
 
     def _preview_failed(self, msg):
         first = (msg or "check the setup").strip().splitlines()[0]
@@ -502,21 +515,31 @@ class MainWindow(QMainWindow):
         self.a_updates = QAction("Check for &updates…", self, triggered=self.check_updates)
         h.addAction(self.a_updates)
         h.addAction("Updating STRATA", lambda: self._help("updating.md"))
+        h.addSeparator()
+        if D.recording:
+            h.addAction("Save the performance report now", self.save_performance_report)
+        else:
+            h.addAction("Record a performance report…", self.record_performance_report)
         if sys.platform == "win32" or sys.platform.startswith("linux"):
             h.addAction("Add STRATA to the Start menu" if sys.platform == "win32" else "Add STRATA to the applications menu",
                         self.add_shortcut)
         h.addAction(self.a_about)
 
     def _make_result_buttons(self):
-        """Report, Folder, Export and Save to library, beside the page names (on the Results page)."""
+        """Report, Folder, Export and Save to library: buttons at the right end of the Results page's tabs."""
         self.result_buttons = []
+        box = QWidget()
+        h = QHBoxLayout(box)
+        h.setContentsMargins(0, 2, 6, 4)
+        h.setSpacing(6)
         for a in (self.a_report, self.a_folder, self.a_export, self.a_save_results):
-            b = QToolButton(objectName="Flat")
+            b = QToolButton(objectName="Action")
             b.setDefaultAction(a)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.page_row.addWidget(b)
+            h.addWidget(b)
             self.result_buttons.append(b)
+        self.results.tabs.setCornerWidget(box, Qt.Corner.TopRightCorner)
 
     def _make_statusbar(self):
         sb = self.statusBar()
@@ -529,6 +552,13 @@ class MainWindow(QMainWindow):
         sb.addWidget(self.msg, 1)
         sb.addPermanentWidget(self.rate)
         sb.addPermanentWidget(self.bar)
+        if D.recording:
+            rec = QToolButton(objectName="Recording")
+            rec.setText("● Recording a performance report")
+            rec.setToolTip("STRATA is noting how long everything takes. Close it (or click here) to save the report.")
+            rec.setAutoRaise(True)
+            rec.clicked.connect(self.save_performance_report)
+            sb.addPermanentWidget(rec)
 
     # ------------------------------------------------------------------ theme
     def _pick_theme(self):
@@ -560,6 +590,9 @@ class MainWindow(QMainWindow):
         for a, ic in ((self.a_report, icons.document), (self.a_folder, icons.folder), (self.a_export, icons.export),
                       (self.a_save_results, icons.save)):
             a.setIcon(ic(c))
+        self.page_bar.set_icons([icons.two_state(d, c, self.theme.accent) for d in
+                                 (icons.draw_results, icons.draw_batch, icons.draw_stopping, icons.draw_library,
+                                  icons.draw_log)])
 
     # ------------------------------------------------------------------ settings
     def _restore(self, path):
@@ -604,6 +637,18 @@ class MainWindow(QMainWindow):
                 return
             self.worker.stop()
             self.bworker.stop()
+        if self.worker.saving():
+            self._status("Finishing saving the last run…")
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                t_end = time.monotonic() + 120
+                while self.worker.saving() and time.monotonic() < t_end:
+                    QApplication.processEvents()
+                    time.sleep(0.02)
+            finally:
+                QApplication.restoreOverrideCursor()
+        if D.recording and self.saved_report is None:
+            self.save_performance_report(closing=True)
         if self._pending_install is not None:  # finish the update once this window has gone
             try:
                 updates.finish_after_exit(self._pending_install,
@@ -611,6 +656,8 @@ class MainWindow(QMainWindow):
             except Exception as exc:
                 self._log(f"Could not finish the update: {exc}")
             self._pending_install = None
+        self._heart.stop()
+        D.stop_watching()
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("splitter2", self.split.saveState())
         sweep = self._batch.sweep_dict() if self._batch is not None else self._saved_sweep
@@ -687,6 +734,7 @@ class MainWindow(QMainWindow):
         self.card.set_running(on)
         self.preview.pause(on)
         if on:
+            self._live_key = None
             self.timer.start(400)
         else:
             self.timer.stop()
@@ -842,6 +890,7 @@ class MainWindow(QMainWindow):
             meta = dict(project=project, experiment=experiment, label=self.editor.run_label(),
                         notes=self.editor.run_notes(), tags=self.editor.run_tags())
         self._run_place = meta
+        self._run_saving = save_dir is not None
         self._run_dict = self.editor.to_dict()
         self._run_dict_title = job.title.replace(" -> ", " → ")
         self.last_job = job
@@ -875,28 +924,39 @@ class MainWindow(QMainWindow):
         live = self.worker.live if self.worker.busy() else None
         if live is None:
             return
-        snap = live.snapshot()
-        if snap is None:
-            return
-        from ..results import Results
+        key = (live.done, live.fragment)
+        if key == getattr(self, "_live_key", None):
+            return  # nothing new (e.g. the last ions are done and the results are being collected)
+        t0 = time.perf_counter()
+        with D.span("results: live update", ions=live.done):
+            snap = live.snapshot()
+            if snap is None:
+                return
+            self._live_key = key
+            from ..results import Results
 
-        try:
-            self.results.live_fragment = live.fragment
-            self.results.show_live(Results(snap), live.done, live.total, time.time() - live.t0)
-        except Exception:
-            pass
-        n = live.total
-        self.timer.setInterval(400 if n <= 200_000 else 1000)
+            try:
+                self.results.live_fragment = live.fragment
+                self.results.show_live(Results(snap), live.done, live.total, time.time() - live.t0)
+            except Exception:
+                pass
+        # never spend more than about a sixth of the time redrawing: big runs update less often
+        took = time.perf_counter() - t0
+        base = 400 if live.total <= 200_000 else 1000
+        self.timer.setInterval(int(min(5000, max(base, 6000 * took))))
 
-    def _run_finished(self, res, saved):
+    def _run_computed(self, res):
+        """The last ion is done: show the results now; the files are written in the background."""
+        D.mark("run: results handed over")
         self._set_running(False)
         self.last_res = res
-        self.last_saved = Path(saved) if saved else None
+        self.last_saved = None
         fl = self.editor.fluence_value()
-        place = getattr(self, "_run_place", None)
-        where = (f"Saved in the library under {place['project']} › {place['experiment']}: {Path(saved).name}"
-                 if saved and place else saved)
-        self.results.show_results(res, fl, where)
+        saving = getattr(self, "_run_saving", False) and res.n_ions > 0
+        with D.span("results: show final"):
+            self.results.show_results(res, fl, "Saving in the library…" if saving else None)
+        D.mark("run: results shown")
+        QTimer.singleShot(250, self.worker.results_drawn)  # once it is painted, the files are written
         s = res.summary()
         rp = s["projected_range_A"]
         if getattr(res, "is_molecular", False):
@@ -908,16 +968,41 @@ class MainWindow(QMainWindow):
                    f"straggling {s['straggling_A'] / 10:,.4g} nm")
         else:
             msg = f"Done: {res.n_ions:,} ions"
-        self._status(msg)
-        if saved:
-            self._log(f"Saved in {saved}")
-            self._refresh_library(select=Path(saved))
+        self._status(msg + (". Saving the files…" if saving else ""))
         for w in s.get("warnings", []):
             self._log(f"Warning: {w}")
-        for a in (self.a_report, self.a_export):
-            a.setEnabled(True)
-        self.a_save_results.setEnabled(not saved)
-        self.a_folder.setEnabled(bool(saved))
+        self.a_export.setEnabled(True)
+        self.a_report.setEnabled(False)
+        self.a_folder.setEnabled(False)
+        self.a_save_results.setEnabled(not saving)
+
+    def _run_saved(self, res, saved, kind):
+        """A run's files are written (in the library, or exported)."""
+        self._log(f"Saved in {saved}")
+        if kind == "export":
+            self._status(f"Exported to {saved}")
+            return
+        place = getattr(self, "_run_place", None) or {}
+        if res is self.last_res:
+            self.last_saved = Path(saved)
+            where = (f"Saved in the library under {place.get('project', '')} › {place.get('experiment', '')}: "
+                     f"{Path(saved).name}" if place else f"Saved in {saved}")
+            self.results.set_saved(where)
+            self.a_report.setEnabled(True)
+            self.a_folder.setEnabled(True)
+            self.a_save_results.setEnabled(False)
+            if self.msg.text().endswith("Saving the files…"):
+                self.msg.setText(self.msg.text()[:-len(". Saving the files…")] + ". Saved in the library.")
+        self._refresh_library(select=Path(saved))
+
+    def _save_failed(self, res, tb, kind):
+        self._log(tb)
+        last = [ln for ln in tb.strip().splitlines() if ln.strip()][-1]
+        if res is self.last_res and kind == "library":
+            self.results.set_saved("Not saved: " + last)
+            self.a_save_results.setEnabled(True)
+        QMessageBox.warning(self, "Cannot export" if kind == "export" else "The run could not be saved",
+                            f"{last}\n\nThe Log page has the details.")
 
     def _run_failed(self, tb):
         self._set_running(False)
@@ -931,24 +1016,21 @@ class MainWindow(QMainWindow):
         if self.last_res is None or self.last_saved is not None:
             return
         project, experiment = self.editor.library_place()
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             folder = self.lib.new_run_dir(self.last_res.job, project, experiment, label=self.editor.run_label())
-            L.save_run(self.last_res, folder, self.editor.selected_formats() or ["json"], self.editor.fluence_value(),
-                       project, experiment, self.editor.run_label(), self.editor.run_notes(), self.editor.run_tags())
-        except Exception as e:
-            QApplication.restoreOverrideCursor()
+        except OSError as e:
             QMessageBox.warning(self, "Cannot save", str(e))
             return
-        QApplication.restoreOverrideCursor()
-        self.last_saved = folder
-        self.a_folder.setEnabled(True)
+        self._run_place = dict(project=project, experiment=experiment, label=self.editor.run_label(),
+                               notes=self.editor.run_notes(), tags=self.editor.run_tags())
         self.a_save_results.setEnabled(False)
-        self._refresh_library(select=folder)
-        self._status(f"Saved in the library: {project} › {experiment}")
+        self.results.set_saved("Saving in the library…")
+        self._status(f"Saving in the library: {project} › {experiment}…")
+        self.worker.save(self.last_res, folder, self.editor.selected_formats() or ["json"],
+                         self.editor.fluence_value(), self._run_place)
 
     def export_results(self):
-        """Write the last run's files to a folder of your choice (outside the library)."""
+        """Write the last run's files to a folder of your choice (outside the library), in the background."""
         if self.last_res is None:
             return
         d = QFileDialog.getExistingDirectory(self, "Export the results to (a new, empty folder is best)",
@@ -958,17 +1040,9 @@ class MainWindow(QMainWindow):
         target = Path(d)
         if any(target.iterdir()):
             target = unique_dir(target / slug(self.last_res.job.title))
-        from ..output import write_outputs
-
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            write_outputs(self.last_res, target, self.editor.selected_formats() or ["json"], self.editor.fluence_value())
-        except Exception as e:
-            QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "Cannot export", str(e))
-            return
-        QApplication.restoreOverrideCursor()
-        self._status(f"Exported to {target}")
+        self._status(f"Exporting to {target}…")
+        self.worker.save(self.last_res, target, self.editor.selected_formats() or ["json"], self.editor.fluence_value(),
+                         None, kind="export")
 
     # ------------------------------------------------------------------ saved runs
     def open_run_dialog(self):
@@ -1226,6 +1300,57 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(None, "STRATA", f"STRATA could not start again by itself ({e}). Start it from "
                                     "the Start menu.")
         QApplication.quit()
+
+    # ------------------------------------------------------------------ performance
+    def _heartbeat(self):
+        D.beat()
+        self._heart_n += 1
+        if self._heart_n % 10 == 0:  # twice a second: report freezes in the Log
+            for fz in D.take_new_freezes():
+                if fz["s"] >= 0.5:
+                    self._log(D.freeze_line(fz))
+
+    def record_performance_report(self):
+        """Restart with recording on, so the report covers start-up too."""
+        ans = QMessageBox.question(
+            self, "Record a performance report",
+            "STRATA will restart and note how long each part takes and where the window freezes, from "
+            "start-up on. Use it as usual for a few minutes (wait for an estimate, do a run or two), then close "
+            "it: the report is saved as a text file and you are shown where.\n\nNothing is sent anywhere.\n\n"
+            "Restart now?")
+        if ans != QMessageBox.StandardButton.Yes:
+            return
+        os.environ["STRATA_PROFILE"] = "1"  # the new copy inherits it
+        self._restarting = True
+        if not self.close():
+            self._restarting = False
+            os.environ.pop("STRATA_PROFILE", None)
+            return
+        try:
+            updates.spawn_detached(updates.restart_command())
+        except OSError as e:
+            QMessageBox.warning(None, "STRATA", f"STRATA could not start again by itself ({e}). Start it with "
+                                "'strata gui --profile' instead.")
+        QApplication.quit()
+
+    def save_performance_report(self, closing=False):
+        try:
+            path = D.write_report()
+        except Exception as e:
+            QMessageBox.warning(self, "No performance report", f"The report could not be written: {e}")
+            return
+        if closing:
+            self.saved_report = path
+        self._log(f"Performance report saved: {path}")
+        box = QMessageBox(self)
+        box.setWindowTitle("Performance report saved")
+        box.setText(f"The performance report is saved as\n{path}\n\nIt is a text file: attach it to a message "
+                    "to share it." + ("" if closing else "\n\nA fuller one is saved when you close STRATA."))
+        folder = box.addButton("Open its folder", QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Ok)
+        box.exec()
+        if box.clickedButton() is folder:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
 
     def _help(self, page):
         from .help import show_help

@@ -124,3 +124,83 @@ def save(color) -> QIcon:
         p.drawRect(QRectF(s * 0.32, s * 0.16, s * 0.34, s * 0.22))
         p.drawRect(QRectF(s * 0.30, s * 0.54, s * 0.40, s * 0.30))
     return _icon(d, color)
+
+
+# ---------------------------------------------------------------------- page icons (two colours: off, on)
+def _pixmap(draw, color, size) -> QPixmap:
+    pm = QPixmap(size * 3, size * 3)
+    pm.setDevicePixelRatio(3.0)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    draw(p, QColor(color), float(size))
+    p.end()
+    return pm
+
+
+def two_state(draw, off, on, size=22) -> QIcon:
+    """An icon drawn in one colour normally and another when its button is checked."""
+    ic = QIcon()
+    for mode in (QIcon.Mode.Normal, QIcon.Mode.Active, QIcon.Mode.Selected):
+        ic.addPixmap(_pixmap(draw, off, size), mode, QIcon.State.Off)
+        ic.addPixmap(_pixmap(draw, on, size), mode, QIcon.State.On)
+    return ic
+
+
+def draw_results(p, c, s):
+    """An ion distribution: axes and a peak."""
+    p.setPen(_pen(c, 1.5))
+    p.drawLine(QPointF(s * 0.14, s * 0.16), QPointF(s * 0.14, s * 0.84))
+    p.drawLine(QPointF(s * 0.14, s * 0.84), QPointF(s * 0.88, s * 0.84))
+    path = QPainterPath(QPointF(s * 0.18, s * 0.80))
+    for i in range(1, 41):
+        x = 0.18 + 0.68 * i / 40
+        y = 0.80 - 0.56 * math.exp(-((x - 0.47) / 0.13) ** 2)
+        path.lineTo(QPointF(s * x, s * y))
+    p.setPen(_pen(c, 1.8))
+    p.drawPath(path)
+
+
+def draw_batch(p, c, s):
+    """A sweep: points on a rising line."""
+    p.setPen(_pen(c, 1.5))
+    p.drawLine(QPointF(s * 0.14, s * 0.84), QPointF(s * 0.88, s * 0.84))
+    pts = [(0.22, 0.70), (0.40, 0.58), (0.58, 0.42), (0.78, 0.22)]
+    p.setPen(_pen(c, 1.4))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        p.drawLine(QPointF(s * x0, s * y0), QPointF(s * x1, s * y1))
+    p.setBrush(c)
+    for x, y in pts:
+        p.drawEllipse(QPointF(s * x, s * y), s * 0.07, s * 0.07)
+
+
+def draw_stopping(p, c, s):
+    """dE/dx against energy: up and over."""
+    p.setPen(_pen(c, 1.5))
+    p.drawLine(QPointF(s * 0.14, s * 0.16), QPointF(s * 0.14, s * 0.84))
+    p.drawLine(QPointF(s * 0.14, s * 0.84), QPointF(s * 0.88, s * 0.84))
+    path = QPainterPath(QPointF(s * 0.18, s * 0.74))
+    path.cubicTo(QPointF(s * 0.36, s * 0.18), QPointF(s * 0.55, s * 0.20), QPointF(s * 0.86, s * 0.58))
+    p.setPen(_pen(c, 1.8))
+    p.drawPath(path)
+
+
+def draw_library(p, c, s):
+    """Books on a shelf."""
+    p.setPen(_pen(c, 1.5))
+    p.drawRoundedRect(QRectF(s * 0.16, s * 0.22, s * 0.16, s * 0.62), 1.5, 1.5)
+    p.drawRoundedRect(QRectF(s * 0.36, s * 0.14, s * 0.16, s * 0.70), 1.5, 1.5)
+    p.save()
+    p.translate(s * 0.62, s * 0.84)
+    p.rotate(-14)
+    p.drawRoundedRect(QRectF(0, -s * 0.64, s * 0.16, s * 0.64), 1.5, 1.5)
+    p.restore()
+    p.drawLine(QPointF(s * 0.10, s * 0.86), QPointF(s * 0.90, s * 0.86))
+
+
+def draw_log(p, c, s):
+    """Lines of text."""
+    p.setPen(_pen(c, 1.6))
+    for i, w in enumerate((0.62, 0.48, 0.66, 0.40)):
+        y = s * (0.24 + 0.18 * i)
+        p.drawLine(QPointF(s * 0.18, y), QPointF(s * (0.18 + w), y))

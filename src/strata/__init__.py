@@ -16,8 +16,9 @@ Quick start::
 
 from __future__ import annotations
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
+from . import diagnostics  # noqa: E402,F401  (first: with recording on, it times every import after it)
 from .model import Element, Ion, Job, Layer, Output, Simulation  # noqa: E402
 
 

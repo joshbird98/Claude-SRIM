@@ -10,10 +10,13 @@ loaded in the background just after the window appears.
 from __future__ import annotations
 
 import copy
+import sys
 import threading
 import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
+
+from .. import diagnostics as D
 
 PREVIEW_IONS = 2000
 
@@ -39,12 +42,24 @@ def preview_job(d: dict):
     return Job.model_validate(d)
 
 
+def _settle():
+    """Start-up is over: what it loaded (the engine, Qt, the chart library: well over 100,000 Python objects)
+    lives as long as the app, so take it out of the garbage collector's full sweeps, which otherwise pause
+    every thread, the window's included, for a tenth of a second or more each time."""
+    import gc
+
+    gc.freeze()
+    D.mark("start-up objects frozen", objects=gc.get_freeze_count())
+
+
 class PreviewWorker(QObject):
     ready = Signal(object, float)  # results, seconds
     failed = Signal(str)  # the setup cannot run as it is (the message says why)
     state = Signal(str)  # "starting", "running", "idle"
     engine_ready = Signal()
+    charts_ready = Signal()  # the chart library has been loaded (in the background)
     _finished = Signal()  # from the worker thread, back to the window's thread
+    _charts_loaded = Signal()
 
     def __init__(self, parent=None, delay_ms: int = 250):
         super().__init__(parent)
@@ -53,6 +68,8 @@ class PreviewWorker(QObject):
         self._timer.setInterval(delay_ms)
         self._timer.timeout.connect(self._start)
         self._finished.connect(self._after)
+        self._charts_loaded.connect(self.charts_ready)
+        self.charts = "pyqtgraph" in sys.modules
         self._pending = None
         self._gen = 0
         self._thread = None
@@ -70,19 +87,36 @@ class PreviewWorker(QObject):
         self.state.emit("starting")
 
         def work():
-            try:
-                from .. import Element, Ion, Job, Layer, Simulation, run
+            with D.span("engine: warm-up"):
+                try:
+                    from .. import Element, Ion, Job, Layer, Simulation, run
 
-                run(Job(ion=Ion(species="B", energy_keV=1), target=[Layer(name="Si", thickness="20 nm",
-                        elements=[Element(element="Si")])], simulation=Simulation(mode="ions-only", ions=1,
-                                                                                  threads=1)))
-            except Exception:
-                pass
+                    run(Job(ion=Ion(species="B", energy_keV=1), target=[Layer(name="Si", thickness="20 nm",
+                            elements=[Element(element="Si")])], simulation=Simulation(mode="ions-only", ions=1,
+                                                                                      threads=1)))
+                except Exception:
+                    pass
             self.engine = True
+            D.mark("engine: ready")
             self._finished.emit()
+            if not self.charts:  # the chart library, while the first estimate runs: not in the window's thread
+                threading.Thread(target=self._load_charts, daemon=True, name="strata-charts").start()
+            else:
+                _settle()
 
         self._thread = threading.Thread(target=work, daemon=True, name="strata-engine")
         self._thread.start()
+
+    def _load_charts(self):
+        with D.span("charts: load pyqtgraph"):
+            try:
+                import pyqtgraph  # noqa: F401
+            except Exception:
+                pass
+        self.charts = True
+        D.mark("charts: ready")
+        _settle()
+        self._charts_loaded.emit()
 
     def busy(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
@@ -99,7 +133,10 @@ class PreviewWorker(QObject):
         self._timer.start()
 
     def _start(self):
-        if self.paused or self._pending is None or not self.engine or self.busy():
+        if self.paused or self._pending is None or not self.engine:
+            return
+        if self.busy():  # the warm-up or the last estimate is just finishing: try again in a moment
+            self._timer.start(30)
             return
         d, gen = self._pending, self._gen
         self._pending = None
@@ -120,7 +157,8 @@ class PreviewWorker(QObject):
 
             t0 = time.perf_counter()
             try:
-                res = run(job, stop_event=stop)
+                with D.span("estimate: run", ions=job.simulation.ions):
+                    res = run(job, stop_event=stop)
             except Exception as e:  # noqa: BLE001 - shown as the estimate's status
                 if not stop.is_set() and gen == self._gen:
                     self.failed.emit(str(e).strip().splitlines()[-1] if str(e).strip() else type(e).__name__)
