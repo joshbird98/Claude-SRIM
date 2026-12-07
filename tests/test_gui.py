@@ -58,6 +58,7 @@ def test_composition_helpers():
     els = [{"element": e, "fraction": f} for e, f in parse_composition("SiO2")]
     assert formula_of(els) == "SiO2"
     assert formula_of([{"element": "Si-28", "fraction": 1.0}]) == "28Si"
+    assert parse_composition("TiD2") == [("Ti", 1.0), ("H-2", 2.0)]  # D and T are hydrogen isotopes
 
 
 def test_editor_round_trip(app):
