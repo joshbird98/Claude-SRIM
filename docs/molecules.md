@@ -66,8 +66,14 @@ number (an isotope); a number after it is a count.
 | `CN`, `CN2`, `C2N3` | 1 C + 1 N; 1 C + 2 N; 2 C + 3 N |
 | `BF2`, `28SiF3` | boron difluoride; 28Si with three F |
 | `CNC` | the same as `C2N` (repeated species are merged) |
+| `52Cr16O`, `28Si16O`, `13C14N` | one atom of each isotope: a number of two or more digits between two elements is the second one's mass number when it has a stable isotope of that mass |
+| `C2H4`, `B10H14` | counts: a one-digit number, or one that is no stable isotope of the next element |
 | `B11`, `Si28` | **isotopes**, not molecules: 11B and 28Si (a single element followed by a valid mass number) |
 | `Si-28`, `28Si`, `boron` | single atoms, as before |
+
+Write mass numbers in front of the symbols (`28Si16O`, not `Si28O16`): a number after a symbol
+counts atoms, so `Si28O` is 28 silicon atoms and an oxygen. The Batch page lists how it read
+each molecule of an ion list, and the ion box shows it for the setup.
 
 `H2` and `H3` are always read as molecules. For a single deuterium or tritium atom, type
 `D`, `T`, `2H` or `H-2`. The desktop app shows how it read the formula in the ion box of the

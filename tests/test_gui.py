@@ -608,3 +608,14 @@ def test_quitting_during_a_batch_waits_for_the_files(app, quiet_dialogs, monkeyp
     for r in w.batch.runs:
         assert (out / r["folder"] / "job.toml").exists()
     assert (out / "batch_summary.json").exists()
+
+
+def test_batch_page_says_how_it_reads_each_molecule(app):
+    from strata.gui.window import MainWindow
+
+    w = MainWindow()
+    w.batch.set_sweep({"parameters": {"ion.species": ["52Cr", "52Cr16O", "16O"], "ion.energy_keV": [10, 20]}})
+    assert w.batch.reading.isVisibleTo(w.batch) and "52Cr16O = 52Cr + 16O" in w.batch.reading.text()
+    w.batch.set_sweep({"parameters": {"ion.energy_keV": [10, 20]}})
+    assert not w.batch.reading.isVisibleTo(w.batch)
+    w.close()

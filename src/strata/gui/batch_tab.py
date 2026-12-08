@@ -94,6 +94,9 @@ class BatchTab(QWidget):
         self.combine.addItem("pair the lists in order", "zip")
         self.combine.currentIndexChanged.connect(self._sweep_changed)
         self.count = QLabel("", objectName="Muted")
+        self.reading = QLabel("", objectName="Muted")  # how each ion in the list is read (52Cr16O = 52Cr + 16O)
+        self.reading.setWordWrap(True)
+        self.reading.setVisible(False)
 
         self.dest = QLabel("", objectName="Muted")
         self.dest.setWordWrap(True)
@@ -140,6 +143,7 @@ class BatchTab(QWidget):
         tl.setContentsMargins(12, 10, 12, 4)
         tl.addWidget(intro)
         tl.addWidget(self.sweep)
+        tl.addWidget(self.reading)
         r = QHBoxLayout()
         r.addWidget(add)
         r.addWidget(rem)
@@ -291,7 +295,23 @@ class BatchTab(QWidget):
             self.count.setObjectName("Muted")
         self.count.style().unpolish(self.count)
         self.count.style().polish(self.count)
+        self._show_reading()
         self.changed.emit()
+
+    def _show_reading(self):
+        """Say how each ion of an ion list is read, so that a formula read another way shows at once."""
+        from ..model import clean_ion_name
+        from ..molecule import describe
+
+        ions = self.sweep_dict().get("parameters", {}).get("ion.species", [])
+        lines = []
+        for sp in ions:
+            try:
+                lines.append(f"{sp} = {describe(clean_ion_name(str(sp)))}")
+            except Exception:  # an atom (not a molecule), or a name the run itself will explain
+                continue
+        self.reading.setText("Molecules: " + ";  ".join(lines) if lines else "")
+        self.reading.setVisible(bool(lines))
 
     # ------------------------------------------------------------------ running
     def set_running(self, on: bool):

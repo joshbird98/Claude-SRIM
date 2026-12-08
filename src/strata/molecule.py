@@ -50,15 +50,32 @@ def _tokens(text: str):
     t = str(text).strip()
     if not t or "-" in t or " " in t:
         return None
-    out, pos = [], 0
+    raw, pos = [], 0
     while pos < len(t):
         m = _TOKEN.match(t, pos)
         if not m or m.end() == pos:
             return None
-        a, sym, n = m.groups()
-        out.append((int(a) if a else None, sym, int(n) if n else 1))
+        raw.append(list(m.groups()))
         pos = m.end()
-    return out
+    # A number between two symbols could count the first or be the second's mass number: 52Cr16O is
+    # 52Cr + 16O, not 16 atoms of 52Cr. It is read as a mass number when it has two or more digits and
+    # the next element has a stable isotope of that mass (16O, 14N, 13C); otherwise it is a count, as in
+    # C2H4 and B10H14 (no element is written with ten or more atoms of one element before such an isotope).
+    for i in range(len(raw) - 1):
+        n, nxt = raw[i][2], raw[i + 1]
+        if len(n) >= 2 and not nxt[0] and _is_isotope(nxt[1], int(n)):
+            raw[i][2], nxt[0] = "", n
+    return [(int(a) if a else None, sym, int(n) if n else 1) for a, sym, n in raw]
+
+
+def _is_isotope(symbol: str, A: int) -> bool:
+    if symbol in E.HYDROGEN_ALIASES:
+        return False
+    try:
+        E.get(symbol).isotope_mass(A)
+        return True
+    except KeyError:
+        return False
 
 
 def parse_molecule(text: str):

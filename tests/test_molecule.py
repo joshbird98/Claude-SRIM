@@ -200,3 +200,34 @@ def test_deuterium_and_tritium():
     assert job.title == "D 10 keV -> TiD2" and job.ion.resolved()["mass"] == pytest.approx(2.0141, abs=1e-4)
     assert job.target[0].elements[1].resolved()["mass"] == pytest.approx(2.0141, abs=1e-4)
     assert strata.Job(ion=strata.Ion(species="Si-28", energy_keV=1), target=job.target).title.startswith("28Si 1 keV")
+
+
+@pytest.mark.parametrize("formula,reading", [
+    ("52Cr16O", "52Cr + 16O"),  # was read as 16 atoms of 52Cr and one O
+    ("28Si16O", "28Si + 16O"),
+    ("13C14N", "13C + 14N"),
+    ("12C13C", "12C + 13C"),
+    ("Cr16O", "Cr + 16O"),
+    ("C2H4", "2 C + 4 H"),  # one digit: a count (2H is deuterium, but C2H4 is ethylene)
+    ("B10H14", "10 B + 14 H"),  # H has no isotope of mass 10: a count
+    ("C10H8", "10 C + 8 H"),
+    ("11BF2", "11B + 2 F"),
+    ("15N2", "2 15N"),
+    ("CD4", "C + 4 2H"),
+])
+def test_numbers_between_elements(formula, reading):
+    parts = M.parse_molecule(formula)
+    assert " + ".join((f"{f.count} " if f.count > 1 else "") + f.species for f in parts) == reading
+
+
+def test_cro_shares_its_energy_like_a_diatomic():
+    from strata.output.tables import summary_dict
+
+    al2o3 = [{"name": "Al2O3", "thickness": "auto", "density": 3.98,
+              "elements": [{"element": "Al", "fraction": 2}, {"element": "O", "fraction": 3}]}]
+    res = strata.run(strata.Job.model_validate({"ion": {"species": "52Cr16O", "energy_keV": 30}, "target": al2o3,
+                                                "simulation": {"mode": "quick", "ions": 1000, "threads": 2}}))
+    assert [(fr.species, fr.count) for fr in res.fragments] == [("52Cr", 1), ("16O", 1)]
+    f = {x["species"]: x for x in summary_dict(res)["fragments"]}
+    assert f["52Cr"]["energy_keV"] == pytest.approx(30 * 51.94 / 67.94, rel=1e-3)
+    assert 120 < f["52Cr"]["projected_range_A"] < 170  # about 14 nm, as 52Cr at 23 keV (not 2.8 nm)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.1 – 2026-12-08
+
+- **Fixed: isotope-labelled molecules such as `52Cr16O` were read as `52Cr` × 16 + O.** A number
+  between two elements was always taken as a count, so ⁵²Cr¹⁶O became a 17-atom molecule whose
+  sixteen Cr atoms shared the energy: at 30 keV each got 1.8 keV, which gave a projected range of
+  2.8 nm instead of 14 nm, a sputtering yield of 43 instead of 6, and peak concentrations and
+  dpa many times too high. A number of two or more digits between two elements is now the second
+  one's mass number when it has a stable isotope of that mass (`52Cr16O`, `28Si16O`, `13C14N`,
+  `12C13C`); one-digit numbers and the rest stay counts (`C2H4`, `B10H14`). Runs of such formulas
+  made with earlier versions should be run again.
+- The Batch page lists how it reads each molecule of an ion list (`52Cr16O = 52Cr + 16O (67.94 u)`),
+  as the ion box already did for the setup.
+
 ## 0.6.0 – 2026-12-07
 
 - **Batches write each run's files while the next run simulates**, so a batch takes little
